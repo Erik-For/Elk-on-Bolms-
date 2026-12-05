@@ -370,6 +370,31 @@ const AUDIO = (() => {
     tone(150, 58, 0.08, 'sine', 0.18, 0);
   }
 
+  function fika() {
+    if (!ensureRunning() || muted) return;
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+      tone(f, f * 1.01, 0.3, 'triangle', 0.16, i * 0.045, 3200);
+      tone(f * 0.5, f * 0.5, 0.35, 'sine', 0.08, i * 0.045);
+    });
+  }
+
+  function carAlarm() {
+    if (!ensureRunning() || muted) return;
+    for (let i = 0; i < 3; i++) {
+      const d = i * 0.22;
+      tone(440, 440, 0.11, 'sawtooth', 0.09, d, 1800);
+      tone(554.37, 554.37, 0.11, 'sawtooth', 0.08, d, 1800);
+    }
+  }
+
+  function sanctuary() {
+    if (!ensureRunning() || muted) return;
+    [293.66, 440, 587.33, 739.99, 880, 1174.66].forEach((f, i) => {
+      tone(f, f, 1.1, 'sine', 0.11, i * 0.06);
+      tone(f * 2, f * 2, 0.65, 'triangle', 0.04, i * 0.06 + 0.03, 2800);
+    });
+  }
+
   function chirpBird() {
     const base = rand(2300, 3500), n = Math.random() < 0.5 ? 2 : 3;
     for (let i = 0; i < n; i++) {
@@ -426,6 +451,6 @@ const AUDIO = (() => {
   return {
     init, setMuted, isMuted, step, jump, land, apple, bellow,
     smash, dart, hit, starUp, escaped, busted, victory,
-    wolfHowl, wolfGrowl, wolfBite, wolfYelp, update,
+    wolfHowl, wolfGrowl, wolfBite, wolfYelp, fika, carAlarm, sanctuary, update,
   };
 })();

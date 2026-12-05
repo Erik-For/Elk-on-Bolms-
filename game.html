@@ -4,8 +4,8 @@
 <title>Elk on Bolmsö</title>
 <style>
 :root{color-scheme:dark;--red:#a3271b;--red-d:#6b170f;--gold:#f7c948;--ink:#fff;--bg:#9bc2df;--panel:#131a16e6;--border:#ffffff33}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);touch-action:none;overscroll-behavior:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
 
@@ -18,6 +18,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
 #stop.on{display:inline-block}
 .chaos-pill{background:#18211be0;border:2px solid #ffffff44;padding:6px 11px;border-radius:10px;font-weight:700;font-size:14px;color:#ffd24c;box-shadow:0 3px 10px #0005;display:none}
 .chaos-pill.on{display:flex;align-items:center;gap:6px}
+#fika-pill{display:none;background:linear-gradient(90deg,#c96f12,#f2b824);color:#1b1206;border:2px solid #fff;border-radius:9px;padding:4px 10px;font-weight:800;font-size:13px;align-self:flex-start;box-shadow:0 3px 12px #f2b82466}
+#fika-pill.on{display:inline-flex;align-items:center;gap:6px}
 .ap{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff7a6a,#c4160c 60%,#7a0b05);position:relative;flex-shrink:0}
 .ap::after{content:"";position:absolute;width:7px;height:4px;background:#4caf2a;border-radius:4px 0;top:-3px;left:9px;transform:rotate(-25deg)}
 .bars{display:flex;flex-direction:column;gap:5px;width:168px}
@@ -34,9 +36,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
 #stars .st.on{color:var(--gold);text-shadow:0 0 8px #ffb700aa,0 2px 3px #000}
 #stars.chase{animation:sirenBorder .55s infinite alternate}
 #stars.evading .st.on{animation:evadeBlink .65s infinite alternate}
+#chase-status{display:none;flex-direction:column;gap:3px;min-width:136px;max-width:190px;padding:5px 9px;border-radius:8px;background:#0e1512dd;border:1.5px solid #ffffff44;font-size:11.5px;font-weight:800;letter-spacing:.3px;text-align:right;box-shadow:0 3px 10px #0006}
+#chase-status.on{display:flex}
+#chase-status.warn{border-color:#f2b824;color:#ffd66b}
+#chase-status.spotted{border-color:#ff453a;color:#ff8078}
+#chase-status.evading{border-color:#34d399;color:#6ee7b7}
+#chase-track{height:5px;background:#ffffff24;border-radius:4px;overflow:hidden;display:none}
+#chase-status.evading #chase-track{display:block}
+#chase-bar{height:100%;width:0%;background:linear-gradient(90deg,#10b981,#6ee7b7);transition:width .1s linear}
 @keyframes sirenBorder{0%{border-color:#ff3b30;box-shadow:0 0 14px #ff3b3088}100%{border-color:#2b7fff;box-shadow:0 0 14px #2b7fff88}}
 @keyframes evadeBlink{0%{opacity:1}100%{opacity:.28}}
-#mm{width:110px;height:210px;border:2px solid #fff;border-radius:10px;box-shadow:0 4px 16px #0008;transition:width .2s,height .2s;cursor:pointer;background:#1a2b20}
+#mm{width:110px;height:210px;border:2px solid #fff;border-radius:10px;box-shadow:0 4px 16px #0008;transition:width .2s,height .2s;cursor:pointer;background:#1a2b20;touch-action:none}
 #mm.big{width:min(68vw,320px);height:min(76vh,calc(min(68vw,320px)*2.04))}
 
 /* Center reticle & alerts */
@@ -142,11 +152,13 @@ body.touch #touch-ui{display:block}
     <div class="bar-wrap" title="Health"><div class="bar-fill" id="hp-bar"></div></div>
     <div class="bar-wrap" title="Stamina"><div class="bar-fill" id="stam-bar"></div></div>
   </div>
+  <div id="fika-pill">FIKA TURBO <span id="fika-t">14s</span></div>
   <button id="stop" type="button">Stop &amp; save</button>
 </div>
 
 <div class="hud-right">
   <div id="stars" aria-label="Wanted level"><span class="st">★</span><span class="st">★</span><span class="st">★</span><span class="st">★</span><span class="st">★</span></div>
+  <div id="chase-status"><span id="chase-lbl">SPOTTED</span><div id="chase-track"><div id="chase-bar"></div></div></div>
   <canvas id="mm" width="360" height="734" title="Click or press M to enlarge map"></canvas>
 </div>
 
@@ -180,10 +192,10 @@ body.touch #touch-ui{display:block}
   <h1>The Elk of Bolmsö</h1>
   <p>Roam Bollstad, its expanded southern hamlet, forest trails, and Lake Bolmen. Eat every apple — or cause mayhem and outrun Ljungby Polis.</p>
   <ul>
-    <li><b>Mouse Look:</b> clicking locks your cursor for smooth 3D camera control. Press <b>Esc</b> anytime to release it.</li>
-    <li><b>Move:</b> WASD/Arrows, <b>Shift</b> to gallop, <b>Space</b> to jump, <b>Scroll</b> to zoom.</li>
-    <li><b>Antler Ram (Left Click / F):</b> smash mailboxes, fences, signs, and Volvos — raising your <b>GTA Wanted Stars (★–★★★★★)</b>!</li>
-    <li><b>Beware Wolves:</b> wild grey wolves prowl the deep woods independently of police. Outrun, swim, or ram them!</li>
+    <li><b>Controls:</b> Click locks mouse (<b>Esc</b> unlocks/pauses). WASD move, <b>Shift</b> gallop, <b>Space</b> jump, <b>Left Click / F</b> antler ram, <b>Q</b> bellow.</li>
+    <li><b>Elk Tax (Risk &amp; Reward):</b> Bellow or ram villagers &amp; smash apple crates for <b>bonus apples</b> and <b>Fika Kanelbulle</b> turbo boosts — or ram Volvos to trigger alarms that scare wolves &amp; distract cops!</li>
+    <li><b>Escape the POLIS:</b> Dodge their radar vision cones, hide in deep woods (<b>2× faster</b> escape), swim into Lake Bolmen, or slip into the green <b>Viking Stone Sanctuaries</b> to clear stars instantly.</li>
+    <li><b>Wild Wolves:</b> Prowl the forests independently of police — gallop, swim, or antler-ram them!</li>
   </ul>
   <button class="cta" id="go" disabled>Loading Bolmsö…</button>
   <h2>High scores</h2>
@@ -3174,7 +3186,57 @@ const MODELS = (() => {
     return {
       apple: { apple: ENG.mesh(ag), bush: ENG.mesh(bg) },
       pin: ENG.mesh(pg),
-      blob: ENG.mesh(qg)
+      blob: ENG.mesh(qg),
+      kanelbulle: (() => {
+        // Swedish Fika cinnamon bun (Kanelbulle) with golden dough, cinnamon swirl & white pearl sugar!
+        const kb = new Geo();
+        const dough = [0.78, 0.48, 0.20];
+        const glaze = [0.64, 0.34, 0.12];
+        const cinn = [0.36, 0.16, 0.06];
+        const pearl = [0.98, 0.97, 0.94];
+        kb.cyl(M4.T(0, -0.14, 0), 0.44, 0.42, 0.24, 10, dough, true);
+        kb.cyl(M4.T(0, 0.06, 0), 0.38, 0.30, 0.14, 10, glaze, true);
+        kb.cyl(M4.T(0, 0.15, 0), 0.22, 0.14, 0.08, 8, cinn, true);
+        // Pearl sugar sprinkles on top
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * TAU;
+          const r = i % 2 === 0 ? 0.26 : 0.14;
+          kb.box(M4.T(Math.cos(a) * r, 0.22, Math.sin(a) * r), 0.075, 0.06, 0.075, pearl);
+        }
+        return ENG.mesh(kb);
+      })(),
+      sanctuary: (() => {
+        // Bollstad Skeppsättning — ancient Viking standing-stone ship sanctuary!
+        const sk = new Geo();
+        const granA = [0.46, 0.47, 0.48];
+        const granB = [0.39, 0.40, 0.42];
+        const moss = [0.22, 0.46, 0.18];
+        const rune = [0.26, 0.72, 0.48];
+        const N = 12;
+        for (let i = 0; i < N; i++) {
+          const a = (i / N) * TAU;
+          // Ship-shaped oval: longer along Z (~7.2m), narrower along X (~4.2m)
+          const sx = Math.sin(a) * 4.2;
+          const sz = Math.cos(a) * 6.8;
+          const isStem = i === 0 || i === N / 2; // Tall prow & stern stones!
+          const sh = isStem ? 3.4 : 1.9 + (i % 3) * 0.35;
+          const sw = isStem ? 1.15 : 0.85;
+          const sd = isStem ? 0.75 : 0.58;
+          const sm = M4.ch(M4.T(sx, sh * 0.46, sz), M4.RY(a + 0.15), M4.RZ((i % 2 ? 1 : -1) * 0.06));
+          sk.box(sm, sw, sh, sd, i % 2 ? granA : granB);
+          // Moss cap on top of each standing stone
+          sk.box(M4.mul(sm, M4.T(0, sh * 0.52, 0)), sw * 0.88, 0.18, sd * 0.88, moss);
+          // Subtle glowing carved rune line on prow & stern stones
+          if (isStem) {
+            sk.box(M4.mul(sm, M4.T(0, 0.2, (i === 0 ? -1 : 1) * (sd * 0.52))), 0.16, 1.4, 0.05, rune);
+            sk.box(M4.mul(sm, M4.T(0, 0.55, (i === 0 ? -1 : 1) * (sd * 0.52))), 0.55, 0.14, 0.05, rune);
+          }
+        }
+        // Soft mossy flat central hearth stone
+        sk.cyl(M4.T(0, 0.02, 0), 1.6, 1.4, 0.32, 8, granB, true);
+        sk.cyl(M4.T(0, 0.32, 0), 1.25, 1.1, 0.12, 8, moss, true);
+        return ENG.mesh(sk);
+      })(),
     };
   }
 
@@ -3237,6 +3299,8 @@ const MODELS = (() => {
       elk,
       wolf,
       apple: ap.apple,
+      kanelbulle: ap.kanelbulle,
+      sanctuary: ap.sanctuary,
       pin: ap.pin,
       props,
       border,
@@ -3623,6 +3687,31 @@ const AUDIO = (() => {
     tone(150, 58, 0.08, 'sine', 0.18, 0);
   }
 
+  function fika() {
+    if (!ensureRunning() || muted) return;
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+      tone(f, f * 1.01, 0.3, 'triangle', 0.16, i * 0.045, 3200);
+      tone(f * 0.5, f * 0.5, 0.35, 'sine', 0.08, i * 0.045);
+    });
+  }
+
+  function carAlarm() {
+    if (!ensureRunning() || muted) return;
+    for (let i = 0; i < 3; i++) {
+      const d = i * 0.22;
+      tone(440, 440, 0.11, 'sawtooth', 0.09, d, 1800);
+      tone(554.37, 554.37, 0.11, 'sawtooth', 0.08, d, 1800);
+    }
+  }
+
+  function sanctuary() {
+    if (!ensureRunning() || muted) return;
+    [293.66, 440, 587.33, 739.99, 880, 1174.66].forEach((f, i) => {
+      tone(f, f, 1.1, 'sine', 0.11, i * 0.06);
+      tone(f * 2, f * 2, 0.65, 'triangle', 0.04, i * 0.06 + 0.03, 2800);
+    });
+  }
+
   function chirpBird() {
     const base = rand(2300, 3500), n = Math.random() < 0.5 ? 2 : 3;
     for (let i = 0; i < n; i++) {
@@ -3679,7 +3768,7 @@ const AUDIO = (() => {
   return {
     init, setMuted, isMuted, step, jump, land, apple, bellow,
     smash, dart, hit, starUp, escaped, busted, victory,
-    wolfHowl, wolfGrowl, wolfBite, wolfYelp, update,
+    wolfHowl, wolfGrowl, wolfBite, wolfYelp, fika, carAlarm, sanctuary, update,
   };
 })();
 
@@ -3824,6 +3913,20 @@ const WOLVES = (() => {
         }
       }
     }
+  }
+
+  function scareFrom(srcX, srcZ, radius = 70, duration = 18) {
+    let scared = 0;
+    for (let i = 0; i < list.length; i++) {
+      const w = list[i];
+      if (Math.hypot(w.x - srcX, w.z - srcZ) < radius) {
+        w.state = 'flee';
+        w.fleeT = Math.max(w.fleeT, duration);
+        w.h = Math.atan2(w.x - srcX, w.z - srcZ);
+        scared++;
+      }
+    }
+    return scared;
   }
 
   function update(dt, elk, eye) {
@@ -3999,7 +4102,7 @@ const WOLVES = (() => {
     return out;
   }
 
-  return { init, reset, ramCheck, alertNearby, update, draw, getMinimapWolves };
+  return { init, reset, ramCheck, alertNearby, scareFrom, update, draw, getMinimapWolves };
 })();
 
 
@@ -4014,7 +4117,7 @@ const POLICE = (() => {
 
   const I = () => M4.id();
   const WHITE = [1, 1, 1];
-  const STAR_THRESH = [0, 15, 45, 95, 160, 240];
+  const STAR_THRESH = [0, 22, 52, 100, 165, 245];
 
   // Escalation table indexed by wanted star level (0..5)
   const ESCALATION = [
@@ -4179,6 +4282,9 @@ const POLICE = (() => {
   let evadeTimer = 0;
   let sightTimer = 0;
   let seenByUnit = false;
+  let carAlarmPos = null;
+  let carAlarmTimer = 0;
+  let warnMsgCd = 0;
   let arrestPct = 0;
   let busted = false;
   let tranqTimer = 0;
@@ -4593,6 +4699,7 @@ const POLICE = (() => {
         panicT: 0,
         callT: 0,
         called: false,
+        taxed: false,
         ramCd: 0,
         tint: VILLAGER_TINTS[i % VILLAGER_TINTS.length],
       });
@@ -4625,11 +4732,25 @@ const POLICE = (() => {
       notifyStars(stars, false);
     } else if (stars > 0) {
       notifyStars(stars, false);
+    } else if (heat >= 8 && warnMsgCd <= 0) {
+      warnMsgCd = 3.0;
+      say('Neighbors are watching… keep causing trouble to trigger POLIS!', 2200);
     }
 
     if (cb && typeof cb.onChaos === 'function' && (addChaos > 0 || reason)) {
       cb.onChaos(chaos, reason || '');
     }
+  }
+
+  function taxVillager(v) {
+    if (!v || v.taxed) return null;
+    v.taxed = true;
+    const kind = Math.random() < 0.62 ? 'apple' : 'fika';
+    burst(v.x, v.y + 1.1, v.z, 12, kind === 'fika' ? [0.98, 0.78, 0.25] : [0.95, 0.2, 0.14], 4.8, 0.18, 0.55, 11);
+    if (cb && typeof cb.onDropLoot === 'function') {
+      cb.onDropLoot(kind, v.x, v.z);
+    }
+    return kind;
   }
 
   // ---------- Prop Launching & Ramming ----------
@@ -4649,14 +4770,21 @@ const POLICE = (() => {
     p.vrz = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 6);
 
     burst(p.x, p.y + spec.comY, p.z, 13, spec.debris, 6.2, 0.22, 0.7, 14);
+    let outMsg = spec.msg;
+    let heatAmt = spec.heat;
     if (p.t === 'crate') {
-      // Extra red apple debris from apple crates!
-      burst(p.x, p.y + 0.6, p.z, 8, [0.88, 0.14, 0.10], 5.6, 0.24, 0.8, 13);
+      burst(p.x, p.y + 0.6, p.z, 10, [0.88, 0.14, 0.10], 5.6, 0.24, 0.8, 13);
+      if (cb && typeof cb.onDropLoot === 'function') {
+        cb.onDropLoot('apple', p.x + dirX * 1.1, p.z + dirZ * 1.1);
+        cb.onDropLoot(Math.random() < 0.35 ? 'fika' : 'apple', p.x - dirZ * 1.0, p.z + dirX * 1.0);
+      }
+      heatAmt = 22;
+      outMsg = 'Raided an apple crate! Bonus apples spilled out! +Wanted';
     }
     playAudio('smash', spec.sound);
     smashed++;
-    addHeat(spec.heat, spec.msg, p.x, p.z, spec.chaos);
-    return spec.msg;
+    addHeat(heatAmt, outMsg, p.x, p.z, spec.chaos);
+    return outMsg;
   }
 
   function ram(elkX, elkZ, elkHeading, elkSpeed) {
@@ -4724,10 +4852,14 @@ const POLICE = (() => {
           burst(p.x - dx * 1.1, p.y + 0.9, p.z - dz * 1.1, 14, [1.0, 0.85, 0.28], 7.0, 0.18, 0.55, 14);
           burst(p.x - dx * 1.0, p.y + 1.0, p.z - dz * 1.0, 8, [0.7, 0.74, 0.78], 5.2, 0.22, 0.65, 15);
           playAudio('smash', 'car');
+          playAudio('carAlarm');
+          carAlarmPos = { x: p.x, z: p.z };
+          carAlarmTimer = 11.0;
+          if (cb && typeof cb.onCarAlarm === 'function') cb.onCarAlarm(p.x, p.z);
           if (wasIntact) carsRammed++;
-          addHeat(28, 'Rammed a parked Volvo!', p.x, p.z, 350);
+          addHeat(30, 'Rammed a parked Volvo!', p.x, p.z, 350);
           hitCount++;
-          recordMsg('Rammed a parked Volvo! POLIS alerted!', 4);
+          recordMsg('Car alarm blaring! Wolves scared & cops distracted!', 4);
         }
       }
     }
@@ -4795,9 +4927,17 @@ const POLICE = (() => {
         v.h = Math.atan2(dx, dz);
         burst(v.x, v.y + 1.0, v.z, 8, [0.95, 0.9, 0.7], 4.2, 0.16, 0.45, 11);
         playAudio('hit');
-        addHeat(22, 'Charged a villager!', v.x, v.z, 200);
+        const lootKind = taxVillager(v);
+        addHeat(24, 'Elk Tax on a villager!', v.x, v.z, 220);
         hitCount++;
-        recordMsg('Charged a villager! They called 112!', 3);
+        recordMsg(
+          lootKind === 'fika'
+            ? 'Elk Tax! Villager dropped a Fika Kanelbulle & called 112!'
+            : (lootKind === 'apple'
+                ? 'Elk Tax! Villager dropped a bonus apple & called 112!'
+                : 'Charged a villager! They called 112!'),
+          4
+        );
       }
     }
 
@@ -4857,9 +4997,11 @@ const POLICE = (() => {
   function bellow(elkX, elkZ) {
     if (busted || !Number.isFinite(elkX) || !Number.isFinite(elkZ)) return;
     let scaredAny = false;
+    let taxedLoot = null;
     for (let i = 0; i < villagers.length; i++) {
       const v = villagers[i];
-      if (dist2(v.x, v.z, elkX, elkZ) <= 28 * 28) {
+      const d2 = dist2(v.x, v.z, elkX, elkZ);
+      if (d2 <= 28 * 28) {
         if (v.state !== 'panic') {
           v.state = 'panic';
           v.panicT = 10 + Math.random() * 5;
@@ -4869,6 +5011,11 @@ const POLICE = (() => {
           scaredAny = true;
         } else {
           v.panicT = Math.max(v.panicT, 10);
+        }
+        if (d2 <= 18 * 18 && !v.taxed) {
+          taxedLoot = taxVillager(v);
+          v.called = true;
+          addHeat(24, 'Bellowed Elk Tax on a villager!', v.x, v.z, 220);
         }
       }
     }
@@ -4897,10 +5044,18 @@ const POLICE = (() => {
         lastKnownPos.z = elkZ;
         evading = false;
         evadeTimer = 0;
-        sightTimer = Math.max(sightTimer, 8);
+        sightTimer = Math.max(sightTimer, 6);
         notifyStars(stars, false);
       }
-    } else if (scaredAny) {
+    }
+    if (taxedLoot) {
+      say(
+        taxedLoot === 'fika'
+          ? 'Elk Tax collected! Villager dropped a Fika Kanelbulle & called 112!'
+          : 'Elk Tax collected! Villager dropped a bonus apple & called 112!',
+        2800
+      );
+    } else if (scaredAny && stars === 0) {
       say('Your mighty elk bellow startled the locals!', 2000);
     }
   }
@@ -5462,6 +5617,9 @@ const POLICE = (() => {
         const fDist = dElk > 5 ? 1.8 : 0.4;
         tx = elk.x + Math.cos(o.flankAngle + simTime * 0.25) * fDist;
         tz = elk.z + Math.sin(o.flankAngle + simTime * 0.25) * fDist;
+      } else if (carAlarmTimer > 0 && carAlarmPos && dist2(o.x, o.z, carAlarmPos.x, carAlarmPos.z) < 42 * 42) {
+        tx = carAlarmPos.x + Math.cos(o.flankAngle) * 3.5;
+        tz = carAlarmPos.z + Math.sin(o.flankAngle) * 3.5;
       } else {
         tx = lastKnownPos.x + Math.cos(o.flankAngle) * 3.0;
         tz = lastKnownPos.z + Math.sin(o.flankAngle) * 3.0;
@@ -5709,6 +5867,10 @@ const POLICE = (() => {
     if (sightTimer > 0) sightTimer = Math.max(0, sightTimer - dt);
     if (spawnCarCd > 0) spawnCarCd = Math.max(0, spawnCarCd - dt);
     if (spawnRangerCd > 0) spawnRangerCd = Math.max(0, spawnRangerCd - dt);
+    if (carAlarmTimer > 0) carAlarmTimer = Math.max(0, carAlarmTimer - dt);
+    if (warnMsgCd > 0) warnMsgCd = Math.max(0, warnMsgCd - dt);
+    // Slowly cool down low warning heat when below 1 star so accidental single bumps never trap you
+    if (stars === 0 && heat > 0) heat = Math.max(0, heat - dt * 1.8);
 
     const safeElk = elk && Number.isFinite(elk.x) && Number.isFinite(elk.z)
       ? elk
@@ -5758,17 +5920,34 @@ const POLICE = (() => {
     updateDarts(dt, safeElk);
     updateHeli(dt, safeElk);
 
-    // Spotting & GTA Evasion
+    // Directional GTA Spotting & Clear Evasion (Woods 2×, Lake 1.8×)
     seenByUnit = false;
+    const inWoods = isInThickForest(safeElk.x, safeElk.z);
+    const inLake = !!(safeElk.swim || safeH(safeElk.x, safeElk.z) < -0.5);
+    const escapeTime = 12 + stars * 2.5;
+    let escapeRate = 1.0;
+
+    function canUnitSee(ux, uz, uh, fwdRange, rearRange) {
+      const dx = safeElk.x - ux, dz = safeElk.z - uz;
+      const d = Math.hypot(dx, dz);
+      if (d <= rearRange) return true;
+      if (d > fwdRange) return false;
+      const fx = Math.sin(uh), fz = Math.cos(uh);
+      const dot = (dx * fx + dz * fz) / (d || 1);
+      return dot > 0.34; // ~±70 deg forward vision cone
+    }
+
     if (stars > 0 && !busted) {
-      const concealed = !!(safeElk.swim || safeH(safeElk.x, safeElk.z) < -0.5 || isInThickForest(safeElk.x, safeElk.z));
-      const detectR = concealed ? 26 : 48;
-      const detectR2 = detectR * detectR;
+      const concealed = inWoods || inLake;
+      const offFwd = concealed ? 21 : 36;
+      const offRear = concealed ? 9 : 14;
+      const carFwd = concealed ? 24 : 44;
+      const carRear = concealed ? 10 : 15;
 
       for (let i = 0; i < officers.length; i++) {
         const o = officers[i];
         if (o.leaving || o.stunT > 0) continue;
-        if (dist2(o.x, o.z, safeElk.x, safeElk.z) <= detectR2) {
+        if (canUnitSee(o.x, o.z, o.h, offFwd, offRear)) {
           seenByUnit = true;
           break;
         }
@@ -5777,14 +5956,14 @@ const POLICE = (() => {
         for (let i = 0; i < cruisers.length; i++) {
           const c = cruisers[i];
           if (c.leaving) continue;
-          if (dist2(c.x, c.z, safeElk.x, safeElk.z) <= detectR2) {
+          if (canUnitSee(c.x, c.z, c.h, carFwd, carRear)) {
             seenByUnit = true;
             break;
           }
         }
       }
       if (!seenByUnit && heli && !heli.leaving) {
-        if (dist2(heli.spotX, heli.spotZ, safeElk.x, safeElk.z) <= 9.5 * 9.5) {
+        if (dist2(heli.spotX, heli.spotZ, safeElk.x, safeElk.z) <= 10.5 * 10.5) {
           seenByUnit = true;
         }
       }
@@ -5796,16 +5975,15 @@ const POLICE = (() => {
         lastKnownPos.z = safeElk.z;
         notifyStars(stars, false);
       } else if (sightTimer > 0) {
-        // Recently committed a crime / bellowed: search lastKnownPos before evasion countdown begins
         evading = false;
         evadeTimer = 0;
         notifyStars(stars, false);
       } else {
         evading = true;
-        evadeTimer += dt;
+        escapeRate = inWoods ? 2.0 : (inLake ? 1.8 : 1.0);
+        evadeTimer += dt * escapeRate;
         notifyStars(stars, true);
 
-        const escapeTime = 14 + stars * 3;
         if (evadeTimer >= escapeTime) {
           stars = 0;
           heat = 0;
@@ -5898,7 +6076,14 @@ const POLICE = (() => {
       heliDist,
       heliActive,
       stars,
+      heat,
       evading,
+      seen: seenByUnit,
+      sightTimer,
+      escapePct: stars > 0 && evading ? clamp(evadeTimer / escapeTime, 0, 1) : 0,
+      escapeRemaining: stars > 0 && evading ? Math.max(0, (escapeTime - evadeTimer) / escapeRate) : 0,
+      escapeMode: inWoods ? 'woods' : (inLake ? 'lake' : 'open'),
+      inWoods,
     };
   }
 
@@ -6209,6 +6394,40 @@ const POLICE = (() => {
     return [x, z];
   }
 
+  // ---------- Viking Sanctuary Instant Escape ----------
+  function trySanctuary(elkX, elkZ, sanctuaries) {
+    if (stars <= 0 || busted || !sanctuaries || !sanctuaries.length) return false;
+    for (let i = 0; i < sanctuaries.length; i++) {
+      const s = sanctuaries[i];
+      if (dist2(elkX, elkZ, s.x, s.z) < 7.8 * 7.8) {
+        // Only works if no active officer is right on top of you (< 16m)
+        let tooClose = false;
+        for (let k = 0; k < officers.length; k++) {
+          const o = officers[k];
+          if (!o.leaving && o.stunT <= 0 && dist2(o.x, o.z, elkX, elkZ) < 16 * 16) {
+            tooClose = true;
+            break;
+          }
+        }
+        if (tooClose) return false;
+        stars = 0;
+        heat = 0;
+        evading = false;
+        evadeTimer = 0;
+        sightTimer = 0;
+        arrestPct = 0;
+        disengageAllPolice();
+        playAudio('sanctuary');
+        burst(elkX, safeH(elkX, elkZ) + 1.5, elkZ, 18, [0.35, 0.88, 0.56], 5.5, 0.2, 0.85, 4);
+        say('SANCTUARY! The ancient Bolmsö stones hid your tracks — Wanted cleared!', 3400);
+        notifyStars(0, false);
+        notifyArrest(0);
+        return true;
+      }
+    }
+    return false;
+  }
+
   // ---------- Queries & Lifecycle ----------
   function getMinimapEntities() {
     const cars = [];
@@ -6219,12 +6438,13 @@ const POLICE = (() => {
     const offs = [];
     for (let i = 0; i < officers.length; i++) {
       const o = officers[i];
-      if (!o.leaving) offs.push({ x: o.x, z: o.z, ranger: o.ranger });
+      if (!o.leaving) offs.push({ x: o.x, z: o.z, h: o.h, ranger: o.ranger });
     }
     return {
       cars,
       officers: offs,
-      heli: heli && !heli.leaving ? { x: heli.x, z: heli.z } : null,
+      heli: heli && !heli.leaving ? { x: heli.x, z: heli.z, spotX: heli.spotX, spotZ: heli.spotZ } : null,
+      alarm: carAlarmTimer > 0 && carAlarmPos ? { x: carAlarmPos.x, z: carAlarmPos.z } : null,
     };
   }
 
@@ -6302,8 +6522,12 @@ const POLICE = (() => {
       v.panicT = 0;
       v.callT = 0;
       v.called = false;
+      v.taxed = false;
       v.ramCd = 0;
     }
+    carAlarmPos = null;
+    carAlarmTimer = 0;
+    warnMsgCd = 0;
 
     lastCbStars = -1;
     lastCbEvading = false;
@@ -6345,6 +6569,7 @@ const POLICE = (() => {
     update,
     draw,
     collide,
+    trySanctuary,
     getMinimapEntities,
     getStats,
   };
@@ -6614,9 +6839,31 @@ const POLICE = (() => {
     return 'grass';
   }
 
-  // ---------- Apples ----------
+  // ---------- Apples, Dynamic Loot Drops & Viking Sanctuaries ----------
   const APPLES = (Wd.apples || []).map(a => ({ x: a[0], z: a[1], yard: !!a[2], got: false }));
-  document.getElementById('tot').textContent = APPLES.length;
+  const APPLE_GOAL = 25;
+  document.getElementById('tot').textContent = APPLE_GOAL;
+
+  const lootDrops = [];
+  function spawnLoot(kind, x, z) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 2.2 + Math.random() * 2.4;
+    lootDrops.push({
+      kind,
+      x, z,
+      y: hAt(x, z) + 0.9,
+      vx: Math.cos(a) * sp,
+      vy: 4.8 + Math.random() * 1.8,
+      vz: Math.sin(a) * sp,
+      age: 0,
+      got: false,
+    });
+  }
+
+  const SANCTUARIES = (Wd.sanctuaries && Wd.sanctuaries.length) ? Wd.sanctuaries : [
+    { x: 78, z: -48, r: 0.4, name: 'Bollstad Skeppsättning' },
+    { x: 96, z: 572, r: -0.6, name: 'Southern Stone Circle' },
+  ];
 
   // ---------- UI Elements ----------
   const cntEl = document.getElementById('cnt');
@@ -6626,6 +6873,11 @@ const POLICE = (() => {
   const stamBar = document.getElementById('stam-bar');
   const starsBox = document.getElementById('stars');
   const starEls = Array.from(starsBox.querySelectorAll('.st'));
+  const chaseStatus = document.getElementById('chase-status');
+  const chaseLbl = document.getElementById('chase-lbl');
+  const chaseBar = document.getElementById('chase-bar');
+  const fikaPill = document.getElementById('fika-pill');
+  const fikaTEl = document.getElementById('fika-t');
   const msgEl = document.getElementById('msg');
   const arrestBox = document.getElementById('arrest-box');
   const arrestFill = document.getElementById('arrest-fill');
@@ -6684,6 +6936,7 @@ const POLICE = (() => {
     swim: false,
     hp: 100, stam: 100,
     ramT: 0, ramCd: 0, bellowCd: 0,
+    fikaT: 0,
     stepAccum: 0,
     wasAirborne: false,
     tranqSlow: 1,
@@ -6748,6 +7001,13 @@ const POLICE = (() => {
     onBusted: () => {
       showEndScreen('busted', 'BUSTED', 'Ljungby Polis caught the rogue elk of Bolmsö! Your antler-ramming spree is over.');
     },
+    onDropLoot: (kind, x, z) => {
+      spawnLoot(kind, x, z);
+    },
+    onCarAlarm: (x, z) => {
+      const scared = WOLVES.scareFrom(x, z, 72, 20);
+      if (scared > 0) say('Car alarm scared off ' + scared + ' nearby wolf' + (scared > 1 ? 's' : '') + '!', 2500);
+    },
   });
 
   WOLVES.init(Wd, models, hAt, BLD, collideTrees, ENG, AUDIO, {
@@ -6780,11 +7040,14 @@ const POLICE = (() => {
     chaosVal.textContent = '0';
     chaosPill.classList.remove('on');
     for (let i = 0; i < APPLES.length; i++) APPLES[i].got = false;
+    lootDrops.length = 0;
     elk.x = -5; elk.z = 9.5;
     elk.gy = hAt(-5, 9.5); elk.y = elk.gy;
     elk.h = Math.PI * 0.55; elk.vy = 0; elk.sp = 0; elk.ph = 0; elk.idle = 0;
     elk.swim = false; elk.hp = 100; elk.stam = 100;
-    elk.ramT = 0; elk.ramCd = 0; elk.bellowCd = 0; elk.tranqSlow = 1;
+    elk.ramT = 0; elk.ramCd = 0; elk.bellowCd = 0; elk.fikaT = 0; elk.tranqSlow = 1;
+    if (fikaPill) fikaPill.classList.remove('on');
+    if (chaseStatus) chaseStatus.className = '';
     camYaw = elk.h + Math.PI; camPitch = 0.28; camDist = 10.5; actualCamDist = 10.5;
     POLICE.reset();
     WOLVES.reset();
@@ -6911,6 +7174,22 @@ const POLICE = (() => {
     e.preventDefault();
   }, { passive: false });
 
+  // Prevent mobile double-tap-to-zoom & Safari pinch-zoom across buttons, canvas & HUD
+  let lastTouchEnd = 0;
+  document.addEventListener('touchend', e => {
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    const now = Date.now();
+    if (now - lastTouchEnd <= 320) e.preventDefault();
+    lastTouchEnd = now;
+  }, { passive: false });
+  document.addEventListener('dblclick', e => {
+    const tag = e.target && e.target.tagName;
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+  document.addEventListener('gesturechange', e => e.preventDefault(), { passive: false });
+
   // Mobile Touch Controls (virtual left joystick + right orbit drag)
   let joy = null, jx = 0, jz = 0, drag = null;
   const jb = document.getElementById('joy'), jk = document.getElementById('knob');
@@ -6968,7 +7247,7 @@ const POLICE = (() => {
       pauseOv.classList.toggle('on', paused);
     });
   }
-  mm.addEventListener('pointerdown', e => { e.stopPropagation(); mmBig = !mmBig; mm.classList.toggle('big', mmBig); });
+  mm.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); mmBig = !mmBig; mm.classList.toggle('big', mmBig); });
 
   // UI Buttons
   document.getElementById('go').addEventListener('click', () => {
@@ -7028,6 +7307,19 @@ const POLICE = (() => {
     elk.ramT = Math.max(0, elk.ramT - dt);
     elk.ramCd = Math.max(0, elk.ramCd - dt);
     elk.bellowCd = Math.max(0, elk.bellowCd - dt);
+    if (elk.fikaT > 0) {
+      elk.fikaT = Math.max(0, elk.fikaT - dt);
+      elk.stam = 100;
+      if (fikaPill) {
+        fikaPill.classList.toggle('on', elk.fikaT > 0);
+        if (fikaTEl) fikaTEl.textContent = Math.ceil(elk.fikaT) + 's';
+      }
+      if (elk.sp > 7 && Math.random() < dt * 14) {
+        ENG.particles.spawn(elk.x, elk.y + 0.6, elk.z, (Math.random() - 0.5) * 1.5, 1.2, (Math.random() - 0.5) * 1.5, [1.0, 0.82, 0.24], 0.14, 0.45, 2);
+      }
+    } else if (fikaPill) {
+      fikaPill.classList.remove('on');
+    }
     borderWarnCd = Math.max(0, borderWarnCd - dt);
     vignetteT = Math.max(0, vignetteT - dt);
     vignette.classList.toggle('on', vignetteT > 0 || elk.hp < 35);
@@ -7045,10 +7337,10 @@ const POLICE = (() => {
 
     let mag = Math.min(1, Math.hypot(ix, iz));
     const wantGallop = ((K.ShiftLeft || K.ShiftRight) && mag > 0.1) || (joy && mag > 0.72);
-    const canGallop = wantGallop && elk.stam > 2 && !elk.swim;
+    const canGallop = wantGallop && (elk.stam > 2 || elk.fikaT > 0) && !elk.swim;
     if (canGallop) {
       mag = 1.0;
-      elk.stam = Math.max(0, elk.stam - dt * 15);
+      if (elk.fikaT <= 0) elk.stam = Math.max(0, elk.stam - dt * 15);
     } else {
       if (mag > 0 && !joy) mag = 0.58;
       elk.stam = Math.min(100, elk.stam + dt * (mag < 0.1 ? 26 : 12));
@@ -7075,6 +7367,7 @@ const POLICE = (() => {
 
     let target = mag < 0.08 ? 0 : (mag < 0.65 ? (mag / 0.65) * 6.2 : 6.2 + ((mag - 0.65) / 0.35) * 8.2);
     target *= pathBoost;
+    if (elk.fikaT > 0) target *= 1.32;
     if (elk.swim) target *= 0.38;
     else if (depth > 0) target *= Math.max(0.45, 1 - depth * 0.35);
     if (elk.tranqSlow < 0.99) target *= elk.tranqSlow;
@@ -7232,37 +7525,77 @@ const POLICE = (() => {
       camYaw += d * Math.min(1, dt * 1.4);
     }
 
-    // Apple pickups!
+    function collectApple(ax, az, isYard, customQuip) {
+      got = Math.min(APPLE_GOAL, got + 1);
+      cntEl.textContent = got;
+      elk.hp = Math.min(100, elk.hp + 35);
+      elk.stam = Math.min(100, elk.stam + 65);
+      AUDIO.apple();
+      ENG.particles.burst(ax, hAt(ax, az) + 1.5, az, 14, [0.92, 0.18, 0.12], 4.5, 0.16, 0.55, 11);
+      ENG.particles.burst(ax, hAt(ax, az) + 1.6, az, 6, [0.35, 0.72, 0.22], 3.8, 0.14, 0.5, 9);
+      if (isYard) {
+        POLICE.addHeat(22, 'Private orchard raid!', ax, az);
+      }
+      if (got < APPLE_GOAL) {
+        if (stopBtn) stopBtn.classList.add('on');
+        if (stopPauseBtn) stopPauseBtn.style.display = 'block';
+      }
+      if (got >= APPLE_GOAL) {
+        AUDIO.victory();
+        say('All ' + APPLE_GOAL + ' apples eaten! ' + (typeof window.fmt === 'function' ? window.fmt(runT) : ''), 2600);
+        finishAndSave(true);
+      } else {
+        const quip = customQuip || (isYard
+          ? ['Stolen garden apple! +Wanted', 'Orchard heist! Delicious!'][got % 2]
+          : ['Mums!', 'Crunch!', 'Sweet Småland apple!', 'Another one!'][got % 4]);
+        say(quip + '  ' + got + ' / ' + APPLE_GOAL, 1700);
+      }
+    }
+
+    // World apple pickups
     for (let i = 0; i < APPLES.length; i++) {
       const a = APPLES[i];
       if (!a.got && Math.hypot(a.x - elk.x, a.z - elk.z) < 2.5) {
         a.got = true;
-        got++;
-        cntEl.textContent = got;
-        elk.hp = Math.min(100, elk.hp + 35);
-        elk.stam = Math.min(100, elk.stam + 65);
-        AUDIO.apple();
-        ENG.particles.burst(a.x, hAt(a.x, a.z) + 1.5, a.z, 14, [0.92, 0.18, 0.12], 4.5, 0.16, 0.55, 11);
-        ENG.particles.burst(a.x, hAt(a.x, a.z) + 1.6, a.z, 6, [0.35, 0.72, 0.22], 3.8, 0.14, 0.5, 9);
-        if (a.yard) {
-          POLICE.addHeat(14, 'Private orchard raid!', a.x, a.z);
+        collectApple(a.x, a.z, a.yard, null);
+      }
+    }
+
+    // Dynamic loot drops (Elk Tax apples & Fika Cinnamon Buns!)
+    for (let i = lootDrops.length - 1; i >= 0; i--) {
+      const d = lootDrops[i];
+      d.age += dt;
+      const gy = Math.max(0, hAt(d.x, d.z)) + 0.45;
+      if (d.y > gy || d.vy > 0) {
+        d.vy -= 15 * dt;
+        d.x += d.vx * dt;
+        d.z += d.vz * dt;
+        d.y += d.vy * dt;
+        if (d.y <= gy) {
+          d.y = gy;
+          d.vy *= -0.3;
+          d.vx *= 0.5;
+          d.vz *= 0.5;
+          if (Math.abs(d.vy) < 0.8) { d.vy = 0; d.vx = 0; d.vz = 0; }
         }
-        if (got < APPLES.length) {
-          if (stopBtn) stopBtn.classList.add('on');
-          if (stopPauseBtn) stopPauseBtn.style.display = 'block';
-        }
-        if (got === APPLES.length) {
-          AUDIO.victory();
-          say('All apples eaten! ' + (typeof window.fmt === 'function' ? window.fmt(runT) : ''), 2600);
-          finishAndSave(true);
+      }
+      if (d.age > 0.25 && Math.hypot(d.x - elk.x, d.z - elk.z) < 2.6) {
+        lootDrops.splice(i, 1);
+        if (d.kind === 'fika') {
+          elk.fikaT = 14.0;
+          elk.stam = 100;
+          elk.hp = Math.min(100, elk.hp + 25);
+          AUDIO.fika();
+          ENG.particles.burst(d.x, d.y + 0.6, d.z, 18, [0.98, 0.78, 0.24], 5.2, 0.18, 0.65, 8);
+          say('FIKA KANELBULLE! 14s Turbo Gallop & unlimited stamina!', 2600);
         } else {
-          const quip = a.yard
-            ? ['Stolen garden apple! +Wanted', 'Orchard heist! Delicious!'][got % 2]
-            : ['Mums!', 'Crunch!', 'Sweet Småland apple!', 'Another one!'][got % 4];
-          say(quip + '  ' + got + ' / ' + APPLES.length, 1700);
+          collectApple(d.x, d.z, false, 'Elk Tax apple! +1');
         }
       }
     }
+
+    // Check Viking Stone Sanctuaries (instant Wanted clear!)
+    POLICE.trySanctuary(elk.x, elk.z, SANCTUARIES);
 
     // Update HUD bars
     hpBar.style.width = Math.round(elk.hp) + '%';
@@ -7418,10 +7751,76 @@ const POLICE = (() => {
       mx.fill(); mx.stroke();
     }
 
-    // GTA flashing Police Cars, Officers & Helicopter blips!
+    // Viking Stone Sanctuaries (emerald icons on radar)
+    for (let i = 0; i < SANCTUARIES.length; i++) {
+      const [sx, sy] = P(SANCTUARIES[i].x, SANCTUARIES[i].z);
+      mx.fillStyle = '#10b981';
+      mx.strokeStyle = '#ffffff';
+      mx.lineWidth = 1.6;
+      const r = mmBig ? 6.2 : 4.8;
+      mx.beginPath();
+      mx.arc(sx, sy, r, 0, 7);
+      mx.fill();
+      mx.stroke();
+    }
+
+    // Dynamic loot drops
+    for (let i = 0; i < lootDrops.length; i++) {
+      const d = lootDrops[i];
+      const [lx, ly] = P(d.x, d.z);
+      mx.fillStyle = d.kind === 'fika' ? '#ffcf33' : '#ff4757';
+      mx.strokeStyle = '#fff';
+      mx.lineWidth = 1.4;
+      mx.beginPath();
+      mx.arc(lx, ly, mmBig ? 4.8 : 3.8, 0, 7);
+      mx.fill();
+      mx.stroke();
+    }
+
+    // GTA flashing Police Cars, Officers & Helicopter blips + DIRECTIONAL VISION CONES!
     const pe = POLICE.getMinimapEntities();
     const flash = Math.floor(T * 6) % 2 === 0;
     const polCol = flash ? '#ff2a2a' : '#2b82ff';
+    const coneCol = flash ? 'rgba(255,60,50,0.22)' : 'rgba(50,140,255,0.22)';
+    const pxPerM = W / WM;
+    const drawVisionCone = (wx, wz, heading, rangeM, col) => {
+      const [cx, cy] = P(wx, wz);
+      const radPx = rangeM * pxPerM;
+      mx.save();
+      mx.translate(cx, cy);
+      const ang = Math.PI * 0.5 - (heading || 0);
+      mx.fillStyle = col;
+      mx.beginPath();
+      mx.moveTo(0, 0);
+      mx.arc(0, 0, radPx, ang - 1.05, ang + 1.05);
+      mx.closePath();
+      mx.fill();
+      mx.restore();
+    };
+    for (let i = 0; i < pe.cars.length; i++) {
+      drawVisionCone(pe.cars[i].x, pe.cars[i].z, pe.cars[i].h, 42, coneCol);
+    }
+    for (let i = 0; i < pe.officers.length; i++) {
+      drawVisionCone(pe.officers[i].x, pe.officers[i].z, pe.officers[i].h, 32, pe.officers[i].ranger ? 'rgba(255,155,30,0.24)' : coneCol);
+    }
+    if (pe.heli && pe.heli.spotX !== undefined) {
+      const [sx, sy] = P(pe.heli.spotX, pe.heli.spotZ);
+      mx.fillStyle = 'rgba(255,250,190,0.34)';
+      mx.strokeStyle = 'rgba(255,245,140,0.85)';
+      mx.lineWidth = 1.2;
+      mx.beginPath();
+      mx.arc(sx, sy, 10.5 * pxPerM, 0, 7);
+      mx.fill();
+      mx.stroke();
+    }
+    if (pe.alarm) {
+      const [ax, ay] = P(pe.alarm.x, pe.alarm.z);
+      mx.strokeStyle = '#ffcf33';
+      mx.lineWidth = 1.6;
+      mx.beginPath();
+      mx.arc(ax, ay, (6 + ((T * 16) % 10)), 0, 7);
+      mx.stroke();
+    }
     for (let i = 0; i < pe.cars.length; i++) {
       const [px, py] = P(pe.cars[i].x, pe.cars[i].z);
       mx.fillStyle = polCol;
@@ -7498,6 +7897,24 @@ const POLICE = (() => {
       }
       lastPolState = POLICE.update(dt, elk, eye);
       elk.tranqSlow = lastPolState.tranqSlow ?? 1;
+      if (chaseStatus) {
+        if (lastPolState.stars > 0) {
+          if (lastPolState.evading) {
+            chaseStatus.className = 'on evading';
+            const modeTag = lastPolState.escapeMode === 'woods' ? 'WOODS 2×' : (lastPolState.escapeMode === 'lake' ? 'LAKE 1.8×' : 'EVADING');
+            chaseLbl.textContent = modeTag + ' — ' + lastPolState.escapeRemaining.toFixed(1) + 's';
+            chaseBar.style.width = Math.round((1 - (lastPolState.escapePct || 0)) * 100) + '%';
+          } else {
+            chaseStatus.className = 'on spotted';
+            chaseLbl.textContent = lastPolState.seen ? 'SPOTTED! Break sight' : 'POLIS SEARCHING…';
+          }
+        } else if ((lastPolState.heat || 0) >= 6) {
+          chaseStatus.className = 'on warn';
+          chaseLbl.textContent = 'NEIGHBORS WATCHING…';
+        } else {
+          chaseStatus.className = '';
+        }
+      }
       const wRes = WOLVES.update(dt, elk, eye);
       wolfWarn.classList.toggle('on', wRes.anyChasing);
       ENG.particles.update(dt);
@@ -7608,6 +8025,27 @@ const POLICE = (() => {
       ENG.draw(models.apple.bush, M4.T(a.x, y, a.z));
       const appleTint = a.yard ? [1.12, 0.92, 0.72] : [1, 1, 1];
       ENG.draw(models.apple.apple, M4.ch(M4.T(a.x, y + 1.55 + Math.sin(T * 2.2 + a.x) * 0.2, a.z), M4.RY(T * 1.6)), 0, 1, appleTint);
+    }
+
+    // Viking Stone Sanctuaries (Skeppsättning)
+    if (models.sanctuary) {
+      for (let i = 0; i < SANCTUARIES.length; i++) {
+        const sc = SANCTUARIES[i];
+        if (Math.hypot(sc.x - eye[0], sc.z - eye[2]) > 240) continue;
+        ENG.draw(models.sanctuary, M4.ch(M4.T(sc.x, hAt(sc.x, sc.z) - 0.1, sc.z), M4.RY(sc.r)));
+      }
+    }
+
+    // Dynamic loot drops (bonus apples & Fika Kanelbullar!)
+    for (let i = 0; i < lootDrops.length; i++) {
+      const d = lootDrops[i];
+      const bobY = d.y + 0.35 + Math.sin(T * 3.5 + i) * 0.14;
+      const M = M4.ch(M4.T(d.x, bobY, d.z), M4.RY(T * 2.4 + i));
+      if (d.kind === 'fika' && models.kanelbulle) {
+        ENG.draw(models.kanelbulle, M4.mul(M, M4.S(1.35, 1.35, 1.35)));
+      } else {
+        ENG.draw(models.apple.apple, M4.mul(M, M4.S(1.15, 1.15, 1.15)), 0, 1, [1.15, 1.0, 0.78]);
+      }
     }
 
     // Floating home Bollstad pin

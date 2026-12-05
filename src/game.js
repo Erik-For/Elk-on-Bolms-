@@ -260,9 +260,31 @@
     return 'grass';
   }
 
-  // ---------- Apples ----------
+  // ---------- Apples, Dynamic Loot Drops & Viking Sanctuaries ----------
   const APPLES = (Wd.apples || []).map(a => ({ x: a[0], z: a[1], yard: !!a[2], got: false }));
-  document.getElementById('tot').textContent = APPLES.length;
+  const APPLE_GOAL = 25;
+  document.getElementById('tot').textContent = APPLE_GOAL;
+
+  const lootDrops = [];
+  function spawnLoot(kind, x, z) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 2.2 + Math.random() * 2.4;
+    lootDrops.push({
+      kind,
+      x, z,
+      y: hAt(x, z) + 0.9,
+      vx: Math.cos(a) * sp,
+      vy: 4.8 + Math.random() * 1.8,
+      vz: Math.sin(a) * sp,
+      age: 0,
+      got: false,
+    });
+  }
+
+  const SANCTUARIES = (Wd.sanctuaries && Wd.sanctuaries.length) ? Wd.sanctuaries : [
+    { x: 78, z: -48, r: 0.4, name: 'Bollstad Skeppsättning' },
+    { x: 96, z: 572, r: -0.6, name: 'Southern Stone Circle' },
+  ];
 
   // ---------- UI Elements ----------
   const cntEl = document.getElementById('cnt');
@@ -272,6 +294,11 @@
   const stamBar = document.getElementById('stam-bar');
   const starsBox = document.getElementById('stars');
   const starEls = Array.from(starsBox.querySelectorAll('.st'));
+  const chaseStatus = document.getElementById('chase-status');
+  const chaseLbl = document.getElementById('chase-lbl');
+  const chaseBar = document.getElementById('chase-bar');
+  const fikaPill = document.getElementById('fika-pill');
+  const fikaTEl = document.getElementById('fika-t');
   const msgEl = document.getElementById('msg');
   const arrestBox = document.getElementById('arrest-box');
   const arrestFill = document.getElementById('arrest-fill');
@@ -330,6 +357,7 @@
     swim: false,
     hp: 100, stam: 100,
     ramT: 0, ramCd: 0, bellowCd: 0,
+    fikaT: 0,
     stepAccum: 0,
     wasAirborne: false,
     tranqSlow: 1,
@@ -394,6 +422,13 @@
     onBusted: () => {
       showEndScreen('busted', 'BUSTED', 'Ljungby Polis caught the rogue elk of Bolmsö! Your antler-ramming spree is over.');
     },
+    onDropLoot: (kind, x, z) => {
+      spawnLoot(kind, x, z);
+    },
+    onCarAlarm: (x, z) => {
+      const scared = WOLVES.scareFrom(x, z, 72, 20);
+      if (scared > 0) say('Car alarm scared off ' + scared + ' nearby wolf' + (scared > 1 ? 's' : '') + '!', 2500);
+    },
   });
 
   WOLVES.init(Wd, models, hAt, BLD, collideTrees, ENG, AUDIO, {
@@ -426,11 +461,14 @@
     chaosVal.textContent = '0';
     chaosPill.classList.remove('on');
     for (let i = 0; i < APPLES.length; i++) APPLES[i].got = false;
+    lootDrops.length = 0;
     elk.x = -5; elk.z = 9.5;
     elk.gy = hAt(-5, 9.5); elk.y = elk.gy;
     elk.h = Math.PI * 0.55; elk.vy = 0; elk.sp = 0; elk.ph = 0; elk.idle = 0;
     elk.swim = false; elk.hp = 100; elk.stam = 100;
-    elk.ramT = 0; elk.ramCd = 0; elk.bellowCd = 0; elk.tranqSlow = 1;
+    elk.ramT = 0; elk.ramCd = 0; elk.bellowCd = 0; elk.fikaT = 0; elk.tranqSlow = 1;
+    if (fikaPill) fikaPill.classList.remove('on');
+    if (chaseStatus) chaseStatus.className = '';
     camYaw = elk.h + Math.PI; camPitch = 0.28; camDist = 10.5; actualCamDist = 10.5;
     POLICE.reset();
     WOLVES.reset();
@@ -557,6 +595,22 @@
     e.preventDefault();
   }, { passive: false });
 
+  // Prevent mobile double-tap-to-zoom & Safari pinch-zoom across buttons, canvas & HUD
+  let lastTouchEnd = 0;
+  document.addEventListener('touchend', e => {
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    const now = Date.now();
+    if (now - lastTouchEnd <= 320) e.preventDefault();
+    lastTouchEnd = now;
+  }, { passive: false });
+  document.addEventListener('dblclick', e => {
+    const tag = e.target && e.target.tagName;
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+  document.addEventListener('gesturechange', e => e.preventDefault(), { passive: false });
+
   // Mobile Touch Controls (virtual left joystick + right orbit drag)
   let joy = null, jx = 0, jz = 0, drag = null;
   const jb = document.getElementById('joy'), jk = document.getElementById('knob');
@@ -614,7 +668,7 @@
       pauseOv.classList.toggle('on', paused);
     });
   }
-  mm.addEventListener('pointerdown', e => { e.stopPropagation(); mmBig = !mmBig; mm.classList.toggle('big', mmBig); });
+  mm.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); mmBig = !mmBig; mm.classList.toggle('big', mmBig); });
 
   // UI Buttons
   document.getElementById('go').addEventListener('click', () => {
@@ -674,6 +728,19 @@
     elk.ramT = Math.max(0, elk.ramT - dt);
     elk.ramCd = Math.max(0, elk.ramCd - dt);
     elk.bellowCd = Math.max(0, elk.bellowCd - dt);
+    if (elk.fikaT > 0) {
+      elk.fikaT = Math.max(0, elk.fikaT - dt);
+      elk.stam = 100;
+      if (fikaPill) {
+        fikaPill.classList.toggle('on', elk.fikaT > 0);
+        if (fikaTEl) fikaTEl.textContent = Math.ceil(elk.fikaT) + 's';
+      }
+      if (elk.sp > 7 && Math.random() < dt * 14) {
+        ENG.particles.spawn(elk.x, elk.y + 0.6, elk.z, (Math.random() - 0.5) * 1.5, 1.2, (Math.random() - 0.5) * 1.5, [1.0, 0.82, 0.24], 0.14, 0.45, 2);
+      }
+    } else if (fikaPill) {
+      fikaPill.classList.remove('on');
+    }
     borderWarnCd = Math.max(0, borderWarnCd - dt);
     vignetteT = Math.max(0, vignetteT - dt);
     vignette.classList.toggle('on', vignetteT > 0 || elk.hp < 35);
@@ -691,10 +758,10 @@
 
     let mag = Math.min(1, Math.hypot(ix, iz));
     const wantGallop = ((K.ShiftLeft || K.ShiftRight) && mag > 0.1) || (joy && mag > 0.72);
-    const canGallop = wantGallop && elk.stam > 2 && !elk.swim;
+    const canGallop = wantGallop && (elk.stam > 2 || elk.fikaT > 0) && !elk.swim;
     if (canGallop) {
       mag = 1.0;
-      elk.stam = Math.max(0, elk.stam - dt * 15);
+      if (elk.fikaT <= 0) elk.stam = Math.max(0, elk.stam - dt * 15);
     } else {
       if (mag > 0 && !joy) mag = 0.58;
       elk.stam = Math.min(100, elk.stam + dt * (mag < 0.1 ? 26 : 12));
@@ -721,6 +788,7 @@
 
     let target = mag < 0.08 ? 0 : (mag < 0.65 ? (mag / 0.65) * 6.2 : 6.2 + ((mag - 0.65) / 0.35) * 8.2);
     target *= pathBoost;
+    if (elk.fikaT > 0) target *= 1.32;
     if (elk.swim) target *= 0.38;
     else if (depth > 0) target *= Math.max(0.45, 1 - depth * 0.35);
     if (elk.tranqSlow < 0.99) target *= elk.tranqSlow;
@@ -878,37 +946,77 @@
       camYaw += d * Math.min(1, dt * 1.4);
     }
 
-    // Apple pickups!
+    function collectApple(ax, az, isYard, customQuip) {
+      got = Math.min(APPLE_GOAL, got + 1);
+      cntEl.textContent = got;
+      elk.hp = Math.min(100, elk.hp + 35);
+      elk.stam = Math.min(100, elk.stam + 65);
+      AUDIO.apple();
+      ENG.particles.burst(ax, hAt(ax, az) + 1.5, az, 14, [0.92, 0.18, 0.12], 4.5, 0.16, 0.55, 11);
+      ENG.particles.burst(ax, hAt(ax, az) + 1.6, az, 6, [0.35, 0.72, 0.22], 3.8, 0.14, 0.5, 9);
+      if (isYard) {
+        POLICE.addHeat(22, 'Private orchard raid!', ax, az);
+      }
+      if (got < APPLE_GOAL) {
+        if (stopBtn) stopBtn.classList.add('on');
+        if (stopPauseBtn) stopPauseBtn.style.display = 'block';
+      }
+      if (got >= APPLE_GOAL) {
+        AUDIO.victory();
+        say('All ' + APPLE_GOAL + ' apples eaten! ' + (typeof window.fmt === 'function' ? window.fmt(runT) : ''), 2600);
+        finishAndSave(true);
+      } else {
+        const quip = customQuip || (isYard
+          ? ['Stolen garden apple! +Wanted', 'Orchard heist! Delicious!'][got % 2]
+          : ['Mums!', 'Crunch!', 'Sweet Småland apple!', 'Another one!'][got % 4]);
+        say(quip + '  ' + got + ' / ' + APPLE_GOAL, 1700);
+      }
+    }
+
+    // World apple pickups
     for (let i = 0; i < APPLES.length; i++) {
       const a = APPLES[i];
       if (!a.got && Math.hypot(a.x - elk.x, a.z - elk.z) < 2.5) {
         a.got = true;
-        got++;
-        cntEl.textContent = got;
-        elk.hp = Math.min(100, elk.hp + 35);
-        elk.stam = Math.min(100, elk.stam + 65);
-        AUDIO.apple();
-        ENG.particles.burst(a.x, hAt(a.x, a.z) + 1.5, a.z, 14, [0.92, 0.18, 0.12], 4.5, 0.16, 0.55, 11);
-        ENG.particles.burst(a.x, hAt(a.x, a.z) + 1.6, a.z, 6, [0.35, 0.72, 0.22], 3.8, 0.14, 0.5, 9);
-        if (a.yard) {
-          POLICE.addHeat(14, 'Private orchard raid!', a.x, a.z);
+        collectApple(a.x, a.z, a.yard, null);
+      }
+    }
+
+    // Dynamic loot drops (Elk Tax apples & Fika Cinnamon Buns!)
+    for (let i = lootDrops.length - 1; i >= 0; i--) {
+      const d = lootDrops[i];
+      d.age += dt;
+      const gy = Math.max(0, hAt(d.x, d.z)) + 0.45;
+      if (d.y > gy || d.vy > 0) {
+        d.vy -= 15 * dt;
+        d.x += d.vx * dt;
+        d.z += d.vz * dt;
+        d.y += d.vy * dt;
+        if (d.y <= gy) {
+          d.y = gy;
+          d.vy *= -0.3;
+          d.vx *= 0.5;
+          d.vz *= 0.5;
+          if (Math.abs(d.vy) < 0.8) { d.vy = 0; d.vx = 0; d.vz = 0; }
         }
-        if (got < APPLES.length) {
-          if (stopBtn) stopBtn.classList.add('on');
-          if (stopPauseBtn) stopPauseBtn.style.display = 'block';
-        }
-        if (got === APPLES.length) {
-          AUDIO.victory();
-          say('All apples eaten! ' + (typeof window.fmt === 'function' ? window.fmt(runT) : ''), 2600);
-          finishAndSave(true);
+      }
+      if (d.age > 0.25 && Math.hypot(d.x - elk.x, d.z - elk.z) < 2.6) {
+        lootDrops.splice(i, 1);
+        if (d.kind === 'fika') {
+          elk.fikaT = 14.0;
+          elk.stam = 100;
+          elk.hp = Math.min(100, elk.hp + 25);
+          AUDIO.fika();
+          ENG.particles.burst(d.x, d.y + 0.6, d.z, 18, [0.98, 0.78, 0.24], 5.2, 0.18, 0.65, 8);
+          say('FIKA KANELBULLE! 14s Turbo Gallop & unlimited stamina!', 2600);
         } else {
-          const quip = a.yard
-            ? ['Stolen garden apple! +Wanted', 'Orchard heist! Delicious!'][got % 2]
-            : ['Mums!', 'Crunch!', 'Sweet Småland apple!', 'Another one!'][got % 4];
-          say(quip + '  ' + got + ' / ' + APPLES.length, 1700);
+          collectApple(d.x, d.z, false, 'Elk Tax apple! +1');
         }
       }
     }
+
+    // Check Viking Stone Sanctuaries (instant Wanted clear!)
+    POLICE.trySanctuary(elk.x, elk.z, SANCTUARIES);
 
     // Update HUD bars
     hpBar.style.width = Math.round(elk.hp) + '%';
@@ -1064,10 +1172,76 @@
       mx.fill(); mx.stroke();
     }
 
-    // GTA flashing Police Cars, Officers & Helicopter blips!
+    // Viking Stone Sanctuaries (emerald icons on radar)
+    for (let i = 0; i < SANCTUARIES.length; i++) {
+      const [sx, sy] = P(SANCTUARIES[i].x, SANCTUARIES[i].z);
+      mx.fillStyle = '#10b981';
+      mx.strokeStyle = '#ffffff';
+      mx.lineWidth = 1.6;
+      const r = mmBig ? 6.2 : 4.8;
+      mx.beginPath();
+      mx.arc(sx, sy, r, 0, 7);
+      mx.fill();
+      mx.stroke();
+    }
+
+    // Dynamic loot drops
+    for (let i = 0; i < lootDrops.length; i++) {
+      const d = lootDrops[i];
+      const [lx, ly] = P(d.x, d.z);
+      mx.fillStyle = d.kind === 'fika' ? '#ffcf33' : '#ff4757';
+      mx.strokeStyle = '#fff';
+      mx.lineWidth = 1.4;
+      mx.beginPath();
+      mx.arc(lx, ly, mmBig ? 4.8 : 3.8, 0, 7);
+      mx.fill();
+      mx.stroke();
+    }
+
+    // GTA flashing Police Cars, Officers & Helicopter blips + DIRECTIONAL VISION CONES!
     const pe = POLICE.getMinimapEntities();
     const flash = Math.floor(T * 6) % 2 === 0;
     const polCol = flash ? '#ff2a2a' : '#2b82ff';
+    const coneCol = flash ? 'rgba(255,60,50,0.22)' : 'rgba(50,140,255,0.22)';
+    const pxPerM = W / WM;
+    const drawVisionCone = (wx, wz, heading, rangeM, col) => {
+      const [cx, cy] = P(wx, wz);
+      const radPx = rangeM * pxPerM;
+      mx.save();
+      mx.translate(cx, cy);
+      const ang = Math.PI * 0.5 - (heading || 0);
+      mx.fillStyle = col;
+      mx.beginPath();
+      mx.moveTo(0, 0);
+      mx.arc(0, 0, radPx, ang - 1.05, ang + 1.05);
+      mx.closePath();
+      mx.fill();
+      mx.restore();
+    };
+    for (let i = 0; i < pe.cars.length; i++) {
+      drawVisionCone(pe.cars[i].x, pe.cars[i].z, pe.cars[i].h, 42, coneCol);
+    }
+    for (let i = 0; i < pe.officers.length; i++) {
+      drawVisionCone(pe.officers[i].x, pe.officers[i].z, pe.officers[i].h, 32, pe.officers[i].ranger ? 'rgba(255,155,30,0.24)' : coneCol);
+    }
+    if (pe.heli && pe.heli.spotX !== undefined) {
+      const [sx, sy] = P(pe.heli.spotX, pe.heli.spotZ);
+      mx.fillStyle = 'rgba(255,250,190,0.34)';
+      mx.strokeStyle = 'rgba(255,245,140,0.85)';
+      mx.lineWidth = 1.2;
+      mx.beginPath();
+      mx.arc(sx, sy, 10.5 * pxPerM, 0, 7);
+      mx.fill();
+      mx.stroke();
+    }
+    if (pe.alarm) {
+      const [ax, ay] = P(pe.alarm.x, pe.alarm.z);
+      mx.strokeStyle = '#ffcf33';
+      mx.lineWidth = 1.6;
+      mx.beginPath();
+      mx.arc(ax, ay, (6 + ((T * 16) % 10)), 0, 7);
+      mx.stroke();
+    }
     for (let i = 0; i < pe.cars.length; i++) {
       const [px, py] = P(pe.cars[i].x, pe.cars[i].z);
       mx.fillStyle = polCol;
@@ -1144,6 +1318,24 @@
       }
       lastPolState = POLICE.update(dt, elk, eye);
       elk.tranqSlow = lastPolState.tranqSlow ?? 1;
+      if (chaseStatus) {
+        if (lastPolState.stars > 0) {
+          if (lastPolState.evading) {
+            chaseStatus.className = 'on evading';
+            const modeTag = lastPolState.escapeMode === 'woods' ? 'WOODS 2×' : (lastPolState.escapeMode === 'lake' ? 'LAKE 1.8×' : 'EVADING');
+            chaseLbl.textContent = modeTag + ' — ' + lastPolState.escapeRemaining.toFixed(1) + 's';
+            chaseBar.style.width = Math.round((1 - (lastPolState.escapePct || 0)) * 100) + '%';
+          } else {
+            chaseStatus.className = 'on spotted';
+            chaseLbl.textContent = lastPolState.seen ? 'SPOTTED! Break sight' : 'POLIS SEARCHING…';
+          }
+        } else if ((lastPolState.heat || 0) >= 6) {
+          chaseStatus.className = 'on warn';
+          chaseLbl.textContent = 'NEIGHBORS WATCHING…';
+        } else {
+          chaseStatus.className = '';
+        }
+      }
       const wRes = WOLVES.update(dt, elk, eye);
       wolfWarn.classList.toggle('on', wRes.anyChasing);
       ENG.particles.update(dt);
@@ -1254,6 +1446,27 @@
       ENG.draw(models.apple.bush, M4.T(a.x, y, a.z));
       const appleTint = a.yard ? [1.12, 0.92, 0.72] : [1, 1, 1];
       ENG.draw(models.apple.apple, M4.ch(M4.T(a.x, y + 1.55 + Math.sin(T * 2.2 + a.x) * 0.2, a.z), M4.RY(T * 1.6)), 0, 1, appleTint);
+    }
+
+    // Viking Stone Sanctuaries (Skeppsättning)
+    if (models.sanctuary) {
+      for (let i = 0; i < SANCTUARIES.length; i++) {
+        const sc = SANCTUARIES[i];
+        if (Math.hypot(sc.x - eye[0], sc.z - eye[2]) > 240) continue;
+        ENG.draw(models.sanctuary, M4.ch(M4.T(sc.x, hAt(sc.x, sc.z) - 0.1, sc.z), M4.RY(sc.r)));
+      }
+    }
+
+    // Dynamic loot drops (bonus apples & Fika Kanelbullar!)
+    for (let i = 0; i < lootDrops.length; i++) {
+      const d = lootDrops[i];
+      const bobY = d.y + 0.35 + Math.sin(T * 3.5 + i) * 0.14;
+      const M = M4.ch(M4.T(d.x, bobY, d.z), M4.RY(T * 2.4 + i));
+      if (d.kind === 'fika' && models.kanelbulle) {
+        ENG.draw(models.kanelbulle, M4.mul(M, M4.S(1.35, 1.35, 1.35)));
+      } else {
+        ENG.draw(models.apple.apple, M4.mul(M, M4.S(1.15, 1.15, 1.15)), 0, 1, [1.15, 1.0, 0.78]);
+      }
     }
 
     // Floating home Bollstad pin

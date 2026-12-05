@@ -8,7 +8,7 @@ const POLICE = (() => {
 
   const I = () => M4.id();
   const WHITE = [1, 1, 1];
-  const STAR_THRESH = [0, 15, 45, 95, 160, 240];
+  const STAR_THRESH = [0, 22, 52, 100, 165, 245];
 
   // Escalation table indexed by wanted star level (0..5)
   const ESCALATION = [
@@ -173,6 +173,9 @@ const POLICE = (() => {
   let evadeTimer = 0;
   let sightTimer = 0;
   let seenByUnit = false;
+  let carAlarmPos = null;
+  let carAlarmTimer = 0;
+  let warnMsgCd = 0;
   let arrestPct = 0;
   let busted = false;
   let tranqTimer = 0;
@@ -587,6 +590,7 @@ const POLICE = (() => {
         panicT: 0,
         callT: 0,
         called: false,
+        taxed: false,
         ramCd: 0,
         tint: VILLAGER_TINTS[i % VILLAGER_TINTS.length],
       });
@@ -619,11 +623,25 @@ const POLICE = (() => {
       notifyStars(stars, false);
     } else if (stars > 0) {
       notifyStars(stars, false);
+    } else if (heat >= 8 && warnMsgCd <= 0) {
+      warnMsgCd = 3.0;
+      say('Neighbors are watching… keep causing trouble to trigger POLIS!', 2200);
     }
 
     if (cb && typeof cb.onChaos === 'function' && (addChaos > 0 || reason)) {
       cb.onChaos(chaos, reason || '');
     }
+  }
+
+  function taxVillager(v) {
+    if (!v || v.taxed) return null;
+    v.taxed = true;
+    const kind = Math.random() < 0.62 ? 'apple' : 'fika';
+    burst(v.x, v.y + 1.1, v.z, 12, kind === 'fika' ? [0.98, 0.78, 0.25] : [0.95, 0.2, 0.14], 4.8, 0.18, 0.55, 11);
+    if (cb && typeof cb.onDropLoot === 'function') {
+      cb.onDropLoot(kind, v.x, v.z);
+    }
+    return kind;
   }
 
   // ---------- Prop Launching & Ramming ----------
@@ -643,14 +661,21 @@ const POLICE = (() => {
     p.vrz = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 6);
 
     burst(p.x, p.y + spec.comY, p.z, 13, spec.debris, 6.2, 0.22, 0.7, 14);
+    let outMsg = spec.msg;
+    let heatAmt = spec.heat;
     if (p.t === 'crate') {
-      // Extra red apple debris from apple crates!
-      burst(p.x, p.y + 0.6, p.z, 8, [0.88, 0.14, 0.10], 5.6, 0.24, 0.8, 13);
+      burst(p.x, p.y + 0.6, p.z, 10, [0.88, 0.14, 0.10], 5.6, 0.24, 0.8, 13);
+      if (cb && typeof cb.onDropLoot === 'function') {
+        cb.onDropLoot('apple', p.x + dirX * 1.1, p.z + dirZ * 1.1);
+        cb.onDropLoot(Math.random() < 0.35 ? 'fika' : 'apple', p.x - dirZ * 1.0, p.z + dirX * 1.0);
+      }
+      heatAmt = 22;
+      outMsg = 'Raided an apple crate! Bonus apples spilled out! +Wanted';
     }
     playAudio('smash', spec.sound);
     smashed++;
-    addHeat(spec.heat, spec.msg, p.x, p.z, spec.chaos);
-    return spec.msg;
+    addHeat(heatAmt, outMsg, p.x, p.z, spec.chaos);
+    return outMsg;
   }
 
   function ram(elkX, elkZ, elkHeading, elkSpeed) {
@@ -718,10 +743,14 @@ const POLICE = (() => {
           burst(p.x - dx * 1.1, p.y + 0.9, p.z - dz * 1.1, 14, [1.0, 0.85, 0.28], 7.0, 0.18, 0.55, 14);
           burst(p.x - dx * 1.0, p.y + 1.0, p.z - dz * 1.0, 8, [0.7, 0.74, 0.78], 5.2, 0.22, 0.65, 15);
           playAudio('smash', 'car');
+          playAudio('carAlarm');
+          carAlarmPos = { x: p.x, z: p.z };
+          carAlarmTimer = 11.0;
+          if (cb && typeof cb.onCarAlarm === 'function') cb.onCarAlarm(p.x, p.z);
           if (wasIntact) carsRammed++;
-          addHeat(28, 'Rammed a parked Volvo!', p.x, p.z, 350);
+          addHeat(30, 'Rammed a parked Volvo!', p.x, p.z, 350);
           hitCount++;
-          recordMsg('Rammed a parked Volvo! POLIS alerted!', 4);
+          recordMsg('Car alarm blaring! Wolves scared & cops distracted!', 4);
         }
       }
     }
@@ -789,9 +818,17 @@ const POLICE = (() => {
         v.h = Math.atan2(dx, dz);
         burst(v.x, v.y + 1.0, v.z, 8, [0.95, 0.9, 0.7], 4.2, 0.16, 0.45, 11);
         playAudio('hit');
-        addHeat(22, 'Charged a villager!', v.x, v.z, 200);
+        const lootKind = taxVillager(v);
+        addHeat(24, 'Elk Tax on a villager!', v.x, v.z, 220);
         hitCount++;
-        recordMsg('Charged a villager! They called 112!', 3);
+        recordMsg(
+          lootKind === 'fika'
+            ? 'Elk Tax! Villager dropped a Fika Kanelbulle & called 112!'
+            : (lootKind === 'apple'
+                ? 'Elk Tax! Villager dropped a bonus apple & called 112!'
+                : 'Charged a villager! They called 112!'),
+          4
+        );
       }
     }
 
@@ -851,9 +888,11 @@ const POLICE = (() => {
   function bellow(elkX, elkZ) {
     if (busted || !Number.isFinite(elkX) || !Number.isFinite(elkZ)) return;
     let scaredAny = false;
+    let taxedLoot = null;
     for (let i = 0; i < villagers.length; i++) {
       const v = villagers[i];
-      if (dist2(v.x, v.z, elkX, elkZ) <= 28 * 28) {
+      const d2 = dist2(v.x, v.z, elkX, elkZ);
+      if (d2 <= 28 * 28) {
         if (v.state !== 'panic') {
           v.state = 'panic';
           v.panicT = 10 + Math.random() * 5;
@@ -863,6 +902,11 @@ const POLICE = (() => {
           scaredAny = true;
         } else {
           v.panicT = Math.max(v.panicT, 10);
+        }
+        if (d2 <= 18 * 18 && !v.taxed) {
+          taxedLoot = taxVillager(v);
+          v.called = true;
+          addHeat(24, 'Bellowed Elk Tax on a villager!', v.x, v.z, 220);
         }
       }
     }
@@ -891,10 +935,18 @@ const POLICE = (() => {
         lastKnownPos.z = elkZ;
         evading = false;
         evadeTimer = 0;
-        sightTimer = Math.max(sightTimer, 8);
+        sightTimer = Math.max(sightTimer, 6);
         notifyStars(stars, false);
       }
-    } else if (scaredAny) {
+    }
+    if (taxedLoot) {
+      say(
+        taxedLoot === 'fika'
+          ? 'Elk Tax collected! Villager dropped a Fika Kanelbulle & called 112!'
+          : 'Elk Tax collected! Villager dropped a bonus apple & called 112!',
+        2800
+      );
+    } else if (scaredAny && stars === 0) {
       say('Your mighty elk bellow startled the locals!', 2000);
     }
   }
@@ -1456,6 +1508,9 @@ const POLICE = (() => {
         const fDist = dElk > 5 ? 1.8 : 0.4;
         tx = elk.x + Math.cos(o.flankAngle + simTime * 0.25) * fDist;
         tz = elk.z + Math.sin(o.flankAngle + simTime * 0.25) * fDist;
+      } else if (carAlarmTimer > 0 && carAlarmPos && dist2(o.x, o.z, carAlarmPos.x, carAlarmPos.z) < 42 * 42) {
+        tx = carAlarmPos.x + Math.cos(o.flankAngle) * 3.5;
+        tz = carAlarmPos.z + Math.sin(o.flankAngle) * 3.5;
       } else {
         tx = lastKnownPos.x + Math.cos(o.flankAngle) * 3.0;
         tz = lastKnownPos.z + Math.sin(o.flankAngle) * 3.0;
@@ -1703,6 +1758,10 @@ const POLICE = (() => {
     if (sightTimer > 0) sightTimer = Math.max(0, sightTimer - dt);
     if (spawnCarCd > 0) spawnCarCd = Math.max(0, spawnCarCd - dt);
     if (spawnRangerCd > 0) spawnRangerCd = Math.max(0, spawnRangerCd - dt);
+    if (carAlarmTimer > 0) carAlarmTimer = Math.max(0, carAlarmTimer - dt);
+    if (warnMsgCd > 0) warnMsgCd = Math.max(0, warnMsgCd - dt);
+    // Slowly cool down low warning heat when below 1 star so accidental single bumps never trap you
+    if (stars === 0 && heat > 0) heat = Math.max(0, heat - dt * 1.8);
 
     const safeElk = elk && Number.isFinite(elk.x) && Number.isFinite(elk.z)
       ? elk
@@ -1752,17 +1811,34 @@ const POLICE = (() => {
     updateDarts(dt, safeElk);
     updateHeli(dt, safeElk);
 
-    // Spotting & GTA Evasion
+    // Directional GTA Spotting & Clear Evasion (Woods 2×, Lake 1.8×)
     seenByUnit = false;
+    const inWoods = isInThickForest(safeElk.x, safeElk.z);
+    const inLake = !!(safeElk.swim || safeH(safeElk.x, safeElk.z) < -0.5);
+    const escapeTime = 12 + stars * 2.5;
+    let escapeRate = 1.0;
+
+    function canUnitSee(ux, uz, uh, fwdRange, rearRange) {
+      const dx = safeElk.x - ux, dz = safeElk.z - uz;
+      const d = Math.hypot(dx, dz);
+      if (d <= rearRange) return true;
+      if (d > fwdRange) return false;
+      const fx = Math.sin(uh), fz = Math.cos(uh);
+      const dot = (dx * fx + dz * fz) / (d || 1);
+      return dot > 0.34; // ~±70 deg forward vision cone
+    }
+
     if (stars > 0 && !busted) {
-      const concealed = !!(safeElk.swim || safeH(safeElk.x, safeElk.z) < -0.5 || isInThickForest(safeElk.x, safeElk.z));
-      const detectR = concealed ? 26 : 48;
-      const detectR2 = detectR * detectR;
+      const concealed = inWoods || inLake;
+      const offFwd = concealed ? 21 : 36;
+      const offRear = concealed ? 9 : 14;
+      const carFwd = concealed ? 24 : 44;
+      const carRear = concealed ? 10 : 15;
 
       for (let i = 0; i < officers.length; i++) {
         const o = officers[i];
         if (o.leaving || o.stunT > 0) continue;
-        if (dist2(o.x, o.z, safeElk.x, safeElk.z) <= detectR2) {
+        if (canUnitSee(o.x, o.z, o.h, offFwd, offRear)) {
           seenByUnit = true;
           break;
         }
@@ -1771,14 +1847,14 @@ const POLICE = (() => {
         for (let i = 0; i < cruisers.length; i++) {
           const c = cruisers[i];
           if (c.leaving) continue;
-          if (dist2(c.x, c.z, safeElk.x, safeElk.z) <= detectR2) {
+          if (canUnitSee(c.x, c.z, c.h, carFwd, carRear)) {
             seenByUnit = true;
             break;
           }
         }
       }
       if (!seenByUnit && heli && !heli.leaving) {
-        if (dist2(heli.spotX, heli.spotZ, safeElk.x, safeElk.z) <= 9.5 * 9.5) {
+        if (dist2(heli.spotX, heli.spotZ, safeElk.x, safeElk.z) <= 10.5 * 10.5) {
           seenByUnit = true;
         }
       }
@@ -1790,16 +1866,15 @@ const POLICE = (() => {
         lastKnownPos.z = safeElk.z;
         notifyStars(stars, false);
       } else if (sightTimer > 0) {
-        // Recently committed a crime / bellowed: search lastKnownPos before evasion countdown begins
         evading = false;
         evadeTimer = 0;
         notifyStars(stars, false);
       } else {
         evading = true;
-        evadeTimer += dt;
+        escapeRate = inWoods ? 2.0 : (inLake ? 1.8 : 1.0);
+        evadeTimer += dt * escapeRate;
         notifyStars(stars, true);
 
-        const escapeTime = 14 + stars * 3;
         if (evadeTimer >= escapeTime) {
           stars = 0;
           heat = 0;
@@ -1892,7 +1967,14 @@ const POLICE = (() => {
       heliDist,
       heliActive,
       stars,
+      heat,
       evading,
+      seen: seenByUnit,
+      sightTimer,
+      escapePct: stars > 0 && evading ? clamp(evadeTimer / escapeTime, 0, 1) : 0,
+      escapeRemaining: stars > 0 && evading ? Math.max(0, (escapeTime - evadeTimer) / escapeRate) : 0,
+      escapeMode: inWoods ? 'woods' : (inLake ? 'lake' : 'open'),
+      inWoods,
     };
   }
 
@@ -2203,6 +2285,40 @@ const POLICE = (() => {
     return [x, z];
   }
 
+  // ---------- Viking Sanctuary Instant Escape ----------
+  function trySanctuary(elkX, elkZ, sanctuaries) {
+    if (stars <= 0 || busted || !sanctuaries || !sanctuaries.length) return false;
+    for (let i = 0; i < sanctuaries.length; i++) {
+      const s = sanctuaries[i];
+      if (dist2(elkX, elkZ, s.x, s.z) < 7.8 * 7.8) {
+        // Only works if no active officer is right on top of you (< 16m)
+        let tooClose = false;
+        for (let k = 0; k < officers.length; k++) {
+          const o = officers[k];
+          if (!o.leaving && o.stunT <= 0 && dist2(o.x, o.z, elkX, elkZ) < 16 * 16) {
+            tooClose = true;
+            break;
+          }
+        }
+        if (tooClose) return false;
+        stars = 0;
+        heat = 0;
+        evading = false;
+        evadeTimer = 0;
+        sightTimer = 0;
+        arrestPct = 0;
+        disengageAllPolice();
+        playAudio('sanctuary');
+        burst(elkX, safeH(elkX, elkZ) + 1.5, elkZ, 18, [0.35, 0.88, 0.56], 5.5, 0.2, 0.85, 4);
+        say('SANCTUARY! The ancient Bolmsö stones hid your tracks — Wanted cleared!', 3400);
+        notifyStars(0, false);
+        notifyArrest(0);
+        return true;
+      }
+    }
+    return false;
+  }
+
   // ---------- Queries & Lifecycle ----------
   function getMinimapEntities() {
     const cars = [];
@@ -2213,12 +2329,13 @@ const POLICE = (() => {
     const offs = [];
     for (let i = 0; i < officers.length; i++) {
       const o = officers[i];
-      if (!o.leaving) offs.push({ x: o.x, z: o.z, ranger: o.ranger });
+      if (!o.leaving) offs.push({ x: o.x, z: o.z, h: o.h, ranger: o.ranger });
     }
     return {
       cars,
       officers: offs,
-      heli: heli && !heli.leaving ? { x: heli.x, z: heli.z } : null,
+      heli: heli && !heli.leaving ? { x: heli.x, z: heli.z, spotX: heli.spotX, spotZ: heli.spotZ } : null,
+      alarm: carAlarmTimer > 0 && carAlarmPos ? { x: carAlarmPos.x, z: carAlarmPos.z } : null,
     };
   }
 
@@ -2296,8 +2413,12 @@ const POLICE = (() => {
       v.panicT = 0;
       v.callT = 0;
       v.called = false;
+      v.taxed = false;
       v.ramCd = 0;
     }
+    carAlarmPos = null;
+    carAlarmTimer = 0;
+    warnMsgCd = 0;
 
     lastCbStars = -1;
     lastCbEvading = false;
@@ -2339,6 +2460,7 @@ const POLICE = (() => {
     update,
     draw,
     collide,
+    trySanctuary,
     getMinimapEntities,
     getStats,
   };
