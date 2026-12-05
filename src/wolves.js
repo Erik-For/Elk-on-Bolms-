@@ -139,6 +139,20 @@ const WOLVES = (() => {
     }
   }
 
+  function scareFrom(srcX, srcZ, radius = 70, duration = 18) {
+    let scared = 0;
+    for (let i = 0; i < list.length; i++) {
+      const w = list[i];
+      if (Math.hypot(w.x - srcX, w.z - srcZ) < radius) {
+        w.state = 'flee';
+        w.fleeT = Math.max(w.fleeT, duration);
+        w.h = Math.atan2(w.x - srcX, w.z - srcZ);
+        scared++;
+      }
+    }
+    return scared;
+  }
+
   function update(dt, elk, eye) {
     if (eye) camEye = eye;
     let nearestChasing = 999;
@@ -312,5 +326,5 @@ const WOLVES = (() => {
     return out;
   }
 
-  return { init, reset, ramCheck, alertNearby, update, draw, getMinimapWolves };
+  return { init, reset, ramCheck, alertNearby, scareFrom, update, draw, getMinimapWolves };
 })();

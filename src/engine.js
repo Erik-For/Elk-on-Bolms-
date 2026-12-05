@@ -800,7 +800,7 @@ void main() {
     gl.enable(gl.CULL_FACE);
     gl.disable(gl.BLEND);
 
-    const vp = M4.mul(M4.persp(fov, cw / ch, 0.3, 1400), M4.look(eye, tgt, [0, 1, 0]));
+    const vp = M4.mul(M4.persp(fov, cw / ch, 0.3, 3600), M4.look(eye, tgt, [0, 1, 0]));
     gl.uniformMatrix4fv(U.uVP, false, vp);
     gl.uniform3fv(U.uCam, eye);
     gl.uniform3fv(U.uFC, fogColor);

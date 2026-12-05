@@ -64,42 +64,15 @@
   }
   const terrainMesh = ENG.mesh(tg);
 
-  // Outer continuous rolling Småland forest land apron beyond playable dry borders (leaving NW Lake Bolmen open!)
-  const og = new Geo();
-  const OL = [0.16, 0.25, 0.14];
-  {
-    const x0 = ox, x1 = ox + (GW - 1) * cell, z0 = oz, z1 = oz + (GH - 1) * cell;
-    const F = 750;
-    const edgeH = (x, z) => {
-      const base = Math.max(0.8, hAt(Math.max(x0, Math.min(x1, x)), Math.max(z0, Math.min(z1, z))));
-      const d = Math.max(0, x0 - x, x - x1, z0 - z, z - z1);
-      return base + Math.min(9, d * 0.025) + Math.sin(x * 0.015) * Math.cos(z * 0.014) * 1.4;
-    };
-    const addStrip = (ax, bx, az, bz, nx, nz) => {
-      for (let j = 0; j < nz; j++) {
-        for (let i = 0; i < nx; i++) {
-          const xa = ax + (bx - ax) * (i / nx), xb = ax + (bx - ax) * ((i + 1) / nx);
-          const za = az + (bz - az) * (j / nz), zb = az + (bz - az) * ((j + 1) / nz);
-          og.quad([xa, edgeH(xa, zb), zb], [xb, edgeH(xb, zb), zb], [xb, edgeH(xb, za), za], [xa, edgeH(xa, za), za], OL);
-        }
-      }
-    };
-    addStrip(x1, x1 + F, z0 - F, z1 + F, 6, 12);          // East forest
-    addStrip(x0 - F, x1, z1, z1 + F, 8, 6);              // South forest
-    addStrip(-35, x1, z0 - F, z0, 6, 6);                 // North-east forest
-    addStrip(x0 - F, x0, oz + 235, z1 + F, 6, 8);        // South-west forest (below Lake Bolmen bay)
-  }
-  const outerMesh = ENG.mesh(og);
-
-  // Huge Lake Bolmen water plane
+  // Huge Lake Bolmen water plane stretching cleanly to the surrounding low-detail mainland shores
   const wg = new Geo();
-  wg.quad([-1600, 0, 1600], [1600, 0, 1600], [1600, 0, -1600], [-1600, 0, -1600], [1, 1, 1]);
+  wg.quad([-3400, 0, 3400], [3400, 0, 3400], [3400, 0, -3400], [-3400, 0, -3400], [1, 1, 1]);
   const waterMesh = ENG.mesh(wg);
 
   // Sky Dome (mode 3 renders gradient + sun + clouds from ray dir)
   const sg = new Geo();
   {
-    const R = 950;
+    const R = 2900;
     for (let j = 0; j < 10; j++) {
       for (let i = 0; i < 20; i++) {
         const p = (ii, jj) => {
@@ -113,28 +86,38 @@
   }
   const skyMesh = ENG.mesh(sg);
 
-  // ---------- Build All 3D Models ----------
+  // ---------- Build All 3D Models & Full Island Landmarks / Surrounding Mainland ----------
   const models = MODELS.buildAll(ENG, Wd, hAt);
-  const BLD = models.buildingColliders || [];
+  const island = (typeof ISLAND !== 'undefined') ? ISLAND.build(ENG, Wd, hAt) : null;
+  const BLD = (models.buildingColliders || []).slice();
+  const ISLAND_COLS = island && island.colliders ? island.colliders : [];
+  const WALK_DECKS = island && island.walkableDecks ? island.walkableDecks : [];
   const jettyBox = models.jettyBox || { x0: -86.5, x1: -71.0, z0: 27.5, z1: 30.5, deckY: 0.52 };
   const logColliders = models.logColliders || [];
 
-  // ---------- Instanced Forest (3 species + outer border forest, NO vanishing!) ----------
-  const allTrees = Wd.trees.slice();
-  // Add 1,900 outer horizon trees on land aprons so the forest feels endless
-  for (let k = 0; k < 1900; k++) {
-    const x = ox - 110 + rnd() * (WM + 220);
-    const z = oz - 110 + rnd() * (HM + 220);
-    if (x > ox && x < ox + WM && z > oz && z < oz + HM) continue;
-    // Leave Lake Bolmen northwest open water clear!
-    if (x < ox + 4 && z < oz + 238) continue;
-    if (z < oz + 4 && x < -32) continue;
-    const hy = hAt(x, z);
-    if (hy < 0.4) continue;
-    const r = rnd();
-    const sp = r < 0.58 ? 1 : (r < 0.84 ? 2 : 0);
-    allTrees.push([x, z, sp, 0.85 + rnd() * 0.55]);
+  function deckInfoAt(x, z, curY) {
+    if (x >= jettyBox.x0 && x <= jettyBox.x1 && z >= jettyBox.z0 && z <= jettyBox.z1 && curY >= jettyBox.deckY - 0.65) {
+      return { y: jettyBox.deckY, surf: 'wood' };
+    }
+    let best = null;
+    for (let i = 0; i < WALK_DECKS.length; i++) {
+      const d = WALK_DECKS[i];
+      const rx = x - d.startX, rz = z - d.startZ;
+      const t = rx * d.dirX + rz * d.dirZ;
+      if (t < -0.5 || t > d.len + 0.5) continue;
+      const lat = rx * d.dirZ - rz * d.dirX;
+      if (Math.abs(lat) > d.halfW + 0.25) continue;
+      const frac = Math.max(0, Math.min(1, t / (d.len || 1)));
+      const dy = d.yStart + (d.yEnd - d.yStart) * frac;
+      if (curY >= dy - 1.15 && (!best || dy > best.y)) {
+        best = { y: dy, surf: d.surface === 'concrete' ? 'asphalt' : (d.surface || 'asphalt') };
+      }
+    }
+    return best;
   }
+
+  // ---------- Instanced Forest (3 species on Bolmsö, NO vanishing!) ----------
+  const allTrees = Wd.trees.slice();
 
   function makeTreeInst(speciesId, geo) {
     const inst = [];
@@ -260,9 +243,33 @@
     return 'grass';
   }
 
-  // ---------- Apples ----------
+  // ---------- Apples, Dynamic Loot Drops & Viking Sanctuaries ----------
   const APPLES = (Wd.apples || []).map(a => ({ x: a[0], z: a[1], yard: !!a[2], got: false }));
-  document.getElementById('tot').textContent = APPLES.length;
+  const APPLE_GOAL = 25;
+  document.getElementById('tot').textContent = APPLE_GOAL;
+
+  // Dynamic loot drops from Elk Tax (villagers) & apple crate raids
+  const lootDrops = [];
+  function spawnLoot(kind, x, z) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 2.2 + Math.random() * 2.4;
+    lootDrops.push({
+      kind, // 'apple' | 'fika'
+      x, z,
+      y: hAt(x, z) + 0.9,
+      vx: Math.cos(a) * sp,
+      vy: 4.8 + Math.random() * 1.8,
+      vz: Math.sin(a) * sp,
+      age: 0,
+      got: false,
+    });
+  }
+
+  // Ancient Bolmsö Viking Stone Ship Sanctuaries (Skeppsättning) — instant Wanted Star clear!
+  const SANCTUARIES = (Wd.sanctuaries && Wd.sanctuaries.length) ? Wd.sanctuaries : [
+    { x: 78, z: -48, r: 0.4, name: 'Bollstad Skeppsättning' },
+    { x: 96, z: 572, r: -0.6, name: 'Southern Stone Circle' },
+  ];
 
   // ---------- UI Elements ----------
   const cntEl = document.getElementById('cnt');
@@ -272,6 +279,11 @@
   const stamBar = document.getElementById('stam-bar');
   const starsBox = document.getElementById('stars');
   const starEls = Array.from(starsBox.querySelectorAll('.st'));
+  const chaseStatus = document.getElementById('chase-status');
+  const chaseLbl = document.getElementById('chase-lbl');
+  const chaseBar = document.getElementById('chase-bar');
+  const fikaPill = document.getElementById('fika-pill');
+  const fikaTEl = document.getElementById('fika-t');
   const msgEl = document.getElementById('msg');
   const arrestBox = document.getElementById('arrest-box');
   const arrestFill = document.getElementById('arrest-fill');
@@ -330,6 +342,7 @@
     swim: false,
     hp: 100, stam: 100,
     ramT: 0, ramCd: 0, bellowCd: 0,
+    fikaT: 0,
     stepAccum: 0,
     wasAirborne: false,
     tranqSlow: 1,
@@ -394,6 +407,13 @@
     onBusted: () => {
       showEndScreen('busted', 'BUSTED', 'Ljungby Polis caught the rogue elk of Bolmsö! Your antler-ramming spree is over.');
     },
+    onDropLoot: (kind, x, z) => {
+      spawnLoot(kind, x, z);
+    },
+    onCarAlarm: (x, z) => {
+      const scared = WOLVES.scareFrom(x, z, 72, 20);
+      if (scared > 0) say('Car alarm scared off ' + scared + ' nearby wolf' + (scared > 1 ? 's' : '') + '!', 2500);
+    },
   });
 
   WOLVES.init(Wd, models, hAt, BLD, collideTrees, ENG, AUDIO, {
@@ -426,11 +446,14 @@
     chaosVal.textContent = '0';
     chaosPill.classList.remove('on');
     for (let i = 0; i < APPLES.length; i++) APPLES[i].got = false;
+    lootDrops.length = 0;
     elk.x = -5; elk.z = 9.5;
     elk.gy = hAt(-5, 9.5); elk.y = elk.gy;
     elk.h = Math.PI * 0.55; elk.vy = 0; elk.sp = 0; elk.ph = 0; elk.idle = 0;
     elk.swim = false; elk.hp = 100; elk.stam = 100;
-    elk.ramT = 0; elk.ramCd = 0; elk.bellowCd = 0; elk.tranqSlow = 1;
+    elk.ramT = 0; elk.ramCd = 0; elk.bellowCd = 0; elk.fikaT = 0; elk.tranqSlow = 1;
+    if (fikaPill) fikaPill.classList.remove('on');
+    if (chaseStatus) chaseStatus.className = '';
     camYaw = elk.h + Math.PI; camPitch = 0.28; camDist = 10.5; actualCamDist = 10.5;
     POLICE.reset();
     WOLVES.reset();
@@ -674,6 +697,19 @@
     elk.ramT = Math.max(0, elk.ramT - dt);
     elk.ramCd = Math.max(0, elk.ramCd - dt);
     elk.bellowCd = Math.max(0, elk.bellowCd - dt);
+    if (elk.fikaT > 0) {
+      elk.fikaT = Math.max(0, elk.fikaT - dt);
+      elk.stam = 100;
+      if (fikaPill) {
+        fikaPill.classList.toggle('on', elk.fikaT > 0);
+        if (fikaTEl) fikaTEl.textContent = Math.ceil(elk.fikaT) + 's';
+      }
+      if (elk.sp > 7 && Math.random() < dt * 14) {
+        ENG.particles.spawn(elk.x, elk.y + 0.6, elk.z, (Math.random() - 0.5) * 1.5, 1.2, (Math.random() - 0.5) * 1.5, [1.0, 0.82, 0.24], 0.14, 0.45, 2);
+      }
+    } else if (fikaPill) {
+      fikaPill.classList.remove('on');
+    }
     borderWarnCd = Math.max(0, borderWarnCd - dt);
     vignetteT = Math.max(0, vignetteT - dt);
     vignette.classList.toggle('on', vignetteT > 0 || elk.hp < 35);
@@ -691,10 +727,10 @@
 
     let mag = Math.min(1, Math.hypot(ix, iz));
     const wantGallop = ((K.ShiftLeft || K.ShiftRight) && mag > 0.1) || (joy && mag > 0.72);
-    const canGallop = wantGallop && elk.stam > 2 && !elk.swim;
+    const canGallop = wantGallop && (elk.stam > 2 || elk.fikaT > 0) && !elk.swim;
     if (canGallop) {
       mag = 1.0;
-      elk.stam = Math.max(0, elk.stam - dt * 15);
+      if (elk.fikaT <= 0) elk.stam = Math.max(0, elk.stam - dt * 15);
     } else {
       if (mag > 0 && !joy) mag = 0.58;
       elk.stam = Math.min(100, elk.stam + dt * (mag < 0.1 ? 26 : 12));
@@ -706,21 +742,19 @@
     const mvz = fz * iz + rz * ix;
     const ml = Math.hypot(mvx, mvz);
 
-    // Check walkable jetty deck vs terrain height
-    const onJetty =
-      elk.x >= jettyBox.x0 && elk.x <= jettyBox.x1 &&
-      elk.z >= jettyBox.z0 && elk.z <= jettyBox.z1 &&
-      elk.y >= jettyBox.deckY - 0.65;
+    // Check walkable decks (jetty, Bolmsöbron bridge, Bolmsöleden ferry pier) vs terrain height
+    const deck = deckInfoAt(elk.x, elk.z, elk.y);
     const terrainH = hAt(elk.x, elk.z);
-    elk.gy = onJetty ? Math.max(terrainH, jettyBox.deckY) : terrainH;
-    const depth = onJetty ? 0 : -terrainH;
-    elk.swim = !onJetty && depth > 1.3;
+    elk.gy = deck ? Math.max(terrainH, deck.y) : terrainH;
+    const depth = deck ? 0 : -terrainH;
+    elk.swim = !deck && depth > 1.3;
 
-    const surf = onJetty ? 'wood' : surfaceAt(elk.x, elk.z);
+    const surf = deck ? deck.surf : surfaceAt(elk.x, elk.z);
     const pathBoost = (surf === 'asphalt' || surf === 'gravel') ? 1.12 : 1.0;
 
     let target = mag < 0.08 ? 0 : (mag < 0.65 ? (mag / 0.65) * 6.2 : 6.2 + ((mag - 0.65) / 0.35) * 8.2);
     target *= pathBoost;
+    if (elk.fikaT > 0) target *= 1.32;
     if (elk.swim) target *= 0.38;
     else if (depth > 0) target *= Math.max(0.45, 1 - depth * 0.35);
     if (elk.tranqSlow < 0.99) target *= elk.tranqSlow;
@@ -737,7 +771,7 @@
     let nx = elk.x + Math.sin(elk.h) * elk.sp * dt;
     let nz = elk.z + Math.cos(elk.h) * elk.sp * dt;
 
-    // Building OBB collisions
+    // Building OBB collisions + Full Island Landmark OBB colliders (Bolmsöbron barrier/rails, Ferry gate/hull, Church)
     for (let i = 0; i < BLD.length; i++) {
       const b = BLD[i];
       const dx = nx - b.x, dz = nz - b.z;
@@ -750,6 +784,25 @@
         else V = (v >= 0 ? 1 : -1) * b.hd;
         nx = b.x + U * b.c - V * b.s;
         nz = b.z + U * b.s + V * b.c;
+      }
+    }
+    for (let i = 0; i < ISLAND_COLS.length; i++) {
+      const b = ISLAND_COLS[i];
+      const dx = nx - b.x, dz = nz - b.z;
+      const u = dx * b.c + dz * b.s;
+      const v = -dx * b.s + dz * b.c;
+      const hw = b.hw + 0.55, hd = b.hd + 0.55;
+      if (Math.abs(u) < hw && Math.abs(v) < hd) {
+        const pu = hw - Math.abs(u), pv = hd - Math.abs(v);
+        let U = u, V = v;
+        if (pu < pv) U = (u >= 0 ? 1 : -1) * hw;
+        else V = (v >= 0 ? 1 : -1) * hd;
+        nx = b.x + U * b.c - V * b.s;
+        nz = b.z + U * b.s + V * b.c;
+        if (b.msg && borderWarnCd <= 0) {
+          borderWarnCd = 3.2;
+          say(b.msg, 2600);
+        }
       }
     }
 
@@ -804,36 +857,40 @@
       }
     }
 
-    // Natural deep-water current pushback along NW Lake Bolmen buoy line + outer land stone walls
-    const inDeepWest = nx < ox + 11 && hAt(nx, nz) < -0.5;
-    const inDeepNorth = nz < oz + 11 && hAt(nx, nz) < -0.5;
-    if (inDeepWest || inDeepNorth) {
-      if (inDeepWest) nx += (ox + 11 - nx) * Math.min(1, dt * 4.5);
-      if (inDeepNorth) nz += (oz + 11 - nz) * Math.min(1, dt * 4.5);
+    // 360-degree Lake Bolmen Deep-Water Current — prevents the elk from swimming off Bolmsö Island!
+    const deckNext = deckInfoAt(nx, nz, elk.y);
+    const hNext = hAt(nx, nz);
+    const nearOuterEdge = nx < ox + 42 || nx > ox + WM - 42 || nz < oz + 42 || nz > oz + HM - 42;
+    if (!deckNext && (hNext < -2.35 || (nearOuterEdge && hNext < -0.5))) {
+      // Compute uphill gradient back toward Bolmsö shore (plus gentle nudge toward island interior)
+      const eps = 6.0;
+      let gx = hAt(nx + eps, nz) - hAt(nx - eps, nz);
+      let gz = hAt(nx, nz + eps) - hAt(nx, nz - eps);
+      let gl = Math.hypot(gx, gz);
+      if (gl < 0.05) {
+        gx = (ox + WM * 0.5) - nx;
+        gz = (oz + HM * 0.5) - nz;
+        gl = Math.hypot(gx, gz) || 1;
+      }
+      const push = (hNext < -2.7 ? 12.0 : 7.5) * dt;
+      nx += (gx / gl) * push;
+      nz += (gz / gl) * push;
       if (borderWarnCd <= 0) {
-        borderWarnCd = 4.0;
-        say('Deep Lake Bolmen! Cold current is too strong past the buoys.', 2600);
+        borderWarnCd = 3.8;
+        say('Deep Lake Bolmen! Cold current is too strong to leave the island.', 2600);
       }
     }
 
-    const clampedX = Math.max(ox + 4.8, Math.min(ox + WM - 4.8, nx));
-    const clampedZ = Math.max(oz + 4.8, Math.min(oz + HM - 4.8, nz));
-    if ((clampedX !== nx || clampedZ !== nz) && !inDeepWest && !inDeepNorth && borderWarnCd <= 0) {
-      borderWarnCd = 4.0;
-      say('Dense Småland stone wall & thicket blocks the way.', 2200);
-    }
-    nx = clampedX; nz = clampedZ;
+    nx = Math.max(ox + 10, Math.min(ox + WM - 10, nx));
+    nz = Math.max(oz + 10, Math.min(oz + HM - 10, nz));
 
     if (Math.hypot(nx - elk.x, nz - elk.z) < elk.sp * dt * 0.25) elk.sp *= 0.88;
     elk.x = nx; elk.z = nz;
 
-    const onJetty2 =
-      elk.x >= jettyBox.x0 && elk.x <= jettyBox.x1 &&
-      elk.z >= jettyBox.z0 && elk.z <= jettyBox.z1 &&
-      elk.y >= jettyBox.deckY - 0.65;
+    const deck2 = deckInfoAt(nx, nz, elk.y);
     const h2 = hAt(nx, nz);
-    elk.gy = onJetty2 ? Math.max(h2, jettyBox.deckY) : h2;
-    elk.swim = !onJetty2 && -h2 > 1.3;
+    elk.gy = deck2 ? Math.max(h2, deck2.y) : h2;
+    elk.swim = !deck2 && -h2 > 1.3;
     const base = elk.swim ? -1.3 : elk.gy;
 
     elk.vy -= 17.5 * dt;
@@ -878,37 +935,77 @@
       camYaw += d * Math.min(1, dt * 1.4);
     }
 
-    // Apple pickups!
+    function collectApple(ax, az, isYard, customQuip) {
+      got = Math.min(APPLE_GOAL, got + 1);
+      cntEl.textContent = got;
+      elk.hp = Math.min(100, elk.hp + 35);
+      elk.stam = Math.min(100, elk.stam + 65);
+      AUDIO.apple();
+      ENG.particles.burst(ax, hAt(ax, az) + 1.5, az, 14, [0.92, 0.18, 0.12], 4.5, 0.16, 0.55, 11);
+      ENG.particles.burst(ax, hAt(ax, az) + 1.6, az, 6, [0.35, 0.72, 0.22], 3.8, 0.14, 0.5, 9);
+      if (isYard) {
+        POLICE.addHeat(22, 'Private orchard raid!', ax, az);
+      }
+      if (got < APPLE_GOAL) {
+        if (stopBtn) stopBtn.classList.add('on');
+        if (stopPauseBtn) stopPauseBtn.style.display = 'block';
+      }
+      if (got >= APPLE_GOAL) {
+        AUDIO.victory();
+        say('All ' + APPLE_GOAL + ' apples eaten! ' + (typeof window.fmt === 'function' ? window.fmt(runT) : ''), 2600);
+        finishAndSave(true);
+      } else {
+        const quip = customQuip || (isYard
+          ? ['Stolen garden apple! +Wanted', 'Orchard heist! Delicious!'][got % 2]
+          : ['Mums!', 'Crunch!', 'Sweet Småland apple!', 'Another one!'][got % 4]);
+        say(quip + '  ' + got + ' / ' + APPLE_GOAL, 1700);
+      }
+    }
+
+    // World apple pickups
     for (let i = 0; i < APPLES.length; i++) {
       const a = APPLES[i];
       if (!a.got && Math.hypot(a.x - elk.x, a.z - elk.z) < 2.5) {
         a.got = true;
-        got++;
-        cntEl.textContent = got;
-        elk.hp = Math.min(100, elk.hp + 35);
-        elk.stam = Math.min(100, elk.stam + 65);
-        AUDIO.apple();
-        ENG.particles.burst(a.x, hAt(a.x, a.z) + 1.5, a.z, 14, [0.92, 0.18, 0.12], 4.5, 0.16, 0.55, 11);
-        ENG.particles.burst(a.x, hAt(a.x, a.z) + 1.6, a.z, 6, [0.35, 0.72, 0.22], 3.8, 0.14, 0.5, 9);
-        if (a.yard) {
-          POLICE.addHeat(14, 'Private orchard raid!', a.x, a.z);
+        collectApple(a.x, a.z, a.yard, null);
+      }
+    }
+
+    // Dynamic loot drops (Elk Tax apples & Fika Cinnamon Buns!)
+    for (let i = lootDrops.length - 1; i >= 0; i--) {
+      const d = lootDrops[i];
+      d.age += dt;
+      const gy = Math.max(0, hAt(d.x, d.z)) + 0.45;
+      if (d.y > gy || d.vy > 0) {
+        d.vy -= 15 * dt;
+        d.x += d.vx * dt;
+        d.z += d.vz * dt;
+        d.y += d.vy * dt;
+        if (d.y <= gy) {
+          d.y = gy;
+          d.vy *= -0.3;
+          d.vx *= 0.5;
+          d.vz *= 0.5;
+          if (Math.abs(d.vy) < 0.8) { d.vy = 0; d.vx = 0; d.vz = 0; }
         }
-        if (got < APPLES.length) {
-          if (stopBtn) stopBtn.classList.add('on');
-          if (stopPauseBtn) stopPauseBtn.style.display = 'block';
-        }
-        if (got === APPLES.length) {
-          AUDIO.victory();
-          say('All apples eaten! ' + (typeof window.fmt === 'function' ? window.fmt(runT) : ''), 2600);
-          finishAndSave(true);
+      }
+      if (d.age > 0.25 && Math.hypot(d.x - elk.x, d.z - elk.z) < 2.6) {
+        lootDrops.splice(i, 1);
+        if (d.kind === 'fika') {
+          elk.fikaT = 14.0;
+          elk.stam = 100;
+          elk.hp = Math.min(100, elk.hp + 25);
+          AUDIO.fika();
+          ENG.particles.burst(d.x, d.y + 0.6, d.z, 18, [0.98, 0.78, 0.24], 5.2, 0.18, 0.65, 8);
+          say('FIKA KANELBULLE! 14s Turbo Gallop & unlimited stamina!', 2600);
         } else {
-          const quip = a.yard
-            ? ['Stolen garden apple! +Wanted', 'Orchard heist! Delicious!'][got % 2]
-            : ['Mums!', 'Crunch!', 'Sweet Småland apple!', 'Another one!'][got % 4];
-          say(quip + '  ' + got + ' / ' + APPLES.length, 1700);
+          collectApple(d.x, d.z, false, 'Elk Tax apple! +1');
         }
       }
     }
+
+    // Check Viking Stone Sanctuaries (instant Wanted clear!)
+    POLICE.trySanctuary(elk.x, elk.z, SANCTUARIES);
 
     // Update HUD bars
     hpBar.style.width = Math.round(elk.hp) + '%';
@@ -939,7 +1036,7 @@
         break;
       }
 
-      // Building OBB check
+      // Building & tall landmark OBB check
       let hitSolid = false;
       for (let i = 0; i < BLD.length; i++) {
         const b = BLD[i];
@@ -950,6 +1047,20 @@
           maxD = Math.min(maxD, Math.max(3.0, d - 0.9));
           hitSolid = true;
           break;
+        }
+      }
+      if (!hitSolid) {
+        for (let i = 0; i < ISLAND_COLS.length; i++) {
+          const b = ISLAND_COLS[i];
+          if ((b.h || 0) < 2.5) continue;
+          const dx = px - b.x, dz = pz - b.z;
+          const u = dx * b.c + dz * b.s;
+          const v = -dx * b.s + dz * b.c;
+          if (Math.abs(u) < b.hw + 0.45 && Math.abs(v) < b.hd + 0.45 && py < hAt(b.x, b.z) + b.h + 2.0) {
+            maxD = Math.min(maxD, Math.max(3.0, d - 0.9));
+            hitSolid = true;
+            break;
+          }
         }
       }
       if (hitSolid) break;
@@ -1064,10 +1175,77 @@
       mx.fill(); mx.stroke();
     }
 
-    // GTA flashing Police Cars, Officers & Helicopter blips!
+    // Viking Stone Sanctuaries (emerald diamond-ring icons on radar!)
+    for (let i = 0; i < SANCTUARIES.length; i++) {
+      const [sx, sy] = P(SANCTUARIES[i].x, SANCTUARIES[i].z);
+      mx.fillStyle = '#10b981';
+      mx.strokeStyle = '#ffffff';
+      mx.lineWidth = 1.6;
+      const r = mmBig ? 6.2 : 4.8;
+      mx.beginPath();
+      mx.arc(sx, sy, r, 0, 7);
+      mx.fill();
+      mx.stroke();
+    }
+
+    // Dynamic loot drops (bright pulsing gold/cyan blips!)
+    for (let i = 0; i < lootDrops.length; i++) {
+      const d = lootDrops[i];
+      const [lx, ly] = P(d.x, d.z);
+      mx.fillStyle = d.kind === 'fika' ? '#ffcf33' : '#ff4757';
+      mx.strokeStyle = '#fff';
+      mx.lineWidth = 1.4;
+      mx.beginPath();
+      mx.arc(lx, ly, mmBig ? 4.8 : 3.8, 0, 7);
+      mx.fill();
+      mx.stroke();
+    }
+
+    // GTA flashing Police Cars, Officers & Helicopter blips + DIRECTIONAL VISION CONES!
     const pe = POLICE.getMinimapEntities();
     const flash = Math.floor(T * 6) % 2 === 0;
     const polCol = flash ? '#ff2a2a' : '#2b82ff';
+    const coneCol = flash ? 'rgba(255,60,50,0.22)' : 'rgba(50,140,255,0.22)';
+    const pxPerM = W / WM;
+    const drawVisionCone = (wx, wz, heading, rangeM, col) => {
+      const [cx, cy] = P(wx, wz);
+      const radPx = rangeM * pxPerM;
+      mx.save();
+      mx.translate(cx, cy);
+      // World forward (sin h, cos h) -> canvas angle atan2(cos h, sin h) = PI/2 - h
+      const ang = Math.PI * 0.5 - (heading || 0);
+      mx.fillStyle = col;
+      mx.beginPath();
+      mx.moveTo(0, 0);
+      mx.arc(0, 0, radPx, ang - 1.05, ang + 1.05);
+      mx.closePath();
+      mx.fill();
+      mx.restore();
+    };
+    for (let i = 0; i < pe.cars.length; i++) {
+      drawVisionCone(pe.cars[i].x, pe.cars[i].z, pe.cars[i].h, 42, coneCol);
+    }
+    for (let i = 0; i < pe.officers.length; i++) {
+      drawVisionCone(pe.officers[i].x, pe.officers[i].z, pe.officers[i].h, 32, pe.officers[i].ranger ? 'rgba(255,155,30,0.24)' : coneCol);
+    }
+    if (pe.heli && pe.heli.spotX !== undefined) {
+      const [sx, sy] = P(pe.heli.spotX, pe.heli.spotZ);
+      mx.fillStyle = 'rgba(255,250,190,0.34)';
+      mx.strokeStyle = 'rgba(255,245,140,0.85)';
+      mx.lineWidth = 1.2;
+      mx.beginPath();
+      mx.arc(sx, sy, 10.5 * pxPerM, 0, 7);
+      mx.fill();
+      mx.stroke();
+    }
+    if (pe.alarm) {
+      const [ax, ay] = P(pe.alarm.x, pe.alarm.z);
+      mx.strokeStyle = '#ffcf33';
+      mx.lineWidth = 1.6;
+      mx.beginPath();
+      mx.arc(ax, ay, (6 + ((T * 16) % 10)), 0, 7);
+      mx.stroke();
+    }
     for (let i = 0; i < pe.cars.length; i++) {
       const [px, py] = P(pe.cars[i].x, pe.cars[i].z);
       mx.fillStyle = polCol;
@@ -1144,6 +1322,25 @@
       }
       lastPolState = POLICE.update(dt, elk, eye);
       elk.tranqSlow = lastPolState.tranqSlow ?? 1;
+      // Update Spotted / Evading / Neighbors Watching status HUD
+      if (chaseStatus) {
+        if (lastPolState.stars > 0) {
+          if (lastPolState.evading) {
+            chaseStatus.className = 'on evading';
+            const modeTag = lastPolState.escapeMode === 'woods' ? 'WOODS 2×' : (lastPolState.escapeMode === 'lake' ? 'LAKE 1.8×' : 'EVADING');
+            chaseLbl.textContent = modeTag + ' — ' + lastPolState.escapeRemaining.toFixed(1) + 's';
+            chaseBar.style.width = Math.round((1 - (lastPolState.escapePct || 0)) * 100) + '%';
+          } else {
+            chaseStatus.className = 'on spotted';
+            chaseLbl.textContent = lastPolState.seen ? 'SPOTTED! Break sight' : 'POLIS SEARCHING…';
+          }
+        } else if ((lastPolState.heat || 0) >= 6) {
+          chaseStatus.className = 'on warn';
+          chaseLbl.textContent = 'NEIGHBORS WATCHING…';
+        } else {
+          chaseStatus.className = '';
+        }
+      }
       const wRes = WOLVES.update(dt, elk, eye);
       wolfWarn.classList.toggle('on', wRes.anyChasing);
       ENG.particles.update(dt);
@@ -1176,8 +1373,8 @@
       spotPos: lastPolState.spotPos,
       spotDir: lastPolState.spotDir,
       spotOn: lastPolState.spotOn ? 1 : 0,
-      fogNear: 120,
-      fogFar: 360,
+      fogNear: 140,
+      fogFar: 420,
     });
 
     // 1. Sky dome (disable cull & depth write, then IMMEDIATELY restore both!)
@@ -1187,19 +1384,27 @@
     ENG.setCull(true);
     ENG.setBlend(false, false, true);
 
-    // 2. Distant Lake Bolmen & Småland panoramic horizon islands (soft blue atmospheric haze)
-    if (models.horizonMesh) {
+    // 2. Low-detail surrounding Lake Bolmen mainland shores & neighboring islands (soft atmospheric blue haze)
+    if (island && island.mainlandMesh) {
+      ENG.setFog(440, 2650);
+      ENG.draw(island.mainlandMesh, M4.id(), 0);
+      ENG.setFog(140, 420);
+    } else if (models.horizonMesh) {
       ENG.setFog(260, 1300);
       ENG.draw(models.horizonMesh, M4.T(ox + WM * 0.5, 0, oz + HM * 0.5), 0);
-      ENG.setFog(120, 360);
+      ENG.setFog(140, 420);
     }
 
-    // 3. High-quality procedural biome-splatted terrain, outer apron, roads, buildings & static landmarks
+    // 3. High-quality procedural biome-splatted Bolmsö terrain, roads, buildings, landmarks & bridge/ferry/church
     ENG.draw(terrainMesh, M4.id(), 1);
-    ENG.draw(outerMesh, M4.id(), 0);
     ENG.draw(models.roadsMesh, M4.id(), 0);
     ENG.draw(models.buildingsMesh, M4.id(), 0);
     ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
+    if (island && island.landmarksMesh) {
+      ENG.setFog(180, 620);
+      ENG.draw(island.landmarksMesh, M4.id(), 0);
+      ENG.setFog(140, 420);
+    }
 
     // 4. Natural border props: closed-road barriers, dry-stone walls, bobbing lake buoys
     const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
@@ -1254,6 +1459,27 @@
       ENG.draw(models.apple.bush, M4.T(a.x, y, a.z));
       const appleTint = a.yard ? [1.12, 0.92, 0.72] : [1, 1, 1];
       ENG.draw(models.apple.apple, M4.ch(M4.T(a.x, y + 1.55 + Math.sin(T * 2.2 + a.x) * 0.2, a.z), M4.RY(T * 1.6)), 0, 1, appleTint);
+    }
+
+    // Viking Stone Sanctuaries (Skeppsättning)
+    if (models.sanctuary) {
+      for (let i = 0; i < SANCTUARIES.length; i++) {
+        const sc = SANCTUARIES[i];
+        if (Math.hypot(sc.x - eye[0], sc.z - eye[2]) > 240) continue;
+        ENG.draw(models.sanctuary, M4.ch(M4.T(sc.x, hAt(sc.x, sc.z) - 0.1, sc.z), M4.RY(sc.r)));
+      }
+    }
+
+    // Dynamic loot drops (bonus apples & Fika Kanelbullar!)
+    for (let i = 0; i < lootDrops.length; i++) {
+      const d = lootDrops[i];
+      const bobY = d.y + 0.35 + Math.sin(T * 3.5 + i) * 0.14;
+      const M = M4.ch(M4.T(d.x, bobY, d.z), M4.RY(T * 2.4 + i));
+      if (d.kind === 'fika' && models.kanelbulle) {
+        ENG.draw(models.kanelbulle, M4.mul(M, M4.S(1.35, 1.35, 1.35)));
+      } else {
+        ENG.draw(models.apple.apple, M4.mul(M, M4.S(1.15, 1.15, 1.15)), 0, 1, [1.15, 1.0, 0.78]);
+      }
     }
 
     // Floating home Bollstad pin

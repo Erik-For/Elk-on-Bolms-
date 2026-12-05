@@ -6,6 +6,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 MODULES = [
     "src/engine.js",
     "src/models.js",
+    "src/island.js",
     "src/audio.js",
     "src/wolves.js",
     "src/police.js",

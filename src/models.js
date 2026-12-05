@@ -1900,7 +1900,57 @@ const MODELS = (() => {
     return {
       apple: { apple: ENG.mesh(ag), bush: ENG.mesh(bg) },
       pin: ENG.mesh(pg),
-      blob: ENG.mesh(qg)
+      blob: ENG.mesh(qg),
+      kanelbulle: (() => {
+        // Swedish Fika cinnamon bun (Kanelbulle) with golden dough, cinnamon swirl & white pearl sugar!
+        const kb = new Geo();
+        const dough = [0.78, 0.48, 0.20];
+        const glaze = [0.64, 0.34, 0.12];
+        const cinn = [0.36, 0.16, 0.06];
+        const pearl = [0.98, 0.97, 0.94];
+        kb.cyl(M4.T(0, -0.14, 0), 0.44, 0.42, 0.24, 10, dough, true);
+        kb.cyl(M4.T(0, 0.06, 0), 0.38, 0.30, 0.14, 10, glaze, true);
+        kb.cyl(M4.T(0, 0.15, 0), 0.22, 0.14, 0.08, 8, cinn, true);
+        // Pearl sugar sprinkles on top
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * TAU;
+          const r = i % 2 === 0 ? 0.26 : 0.14;
+          kb.box(M4.T(Math.cos(a) * r, 0.22, Math.sin(a) * r), 0.075, 0.06, 0.075, pearl);
+        }
+        return ENG.mesh(kb);
+      })(),
+      sanctuary: (() => {
+        // Bollstad Skeppsättning — ancient Viking standing-stone ship sanctuary!
+        const sk = new Geo();
+        const granA = [0.46, 0.47, 0.48];
+        const granB = [0.39, 0.40, 0.42];
+        const moss = [0.22, 0.46, 0.18];
+        const rune = [0.26, 0.72, 0.48];
+        const N = 12;
+        for (let i = 0; i < N; i++) {
+          const a = (i / N) * TAU;
+          // Ship-shaped oval: longer along Z (~7.2m), narrower along X (~4.2m)
+          const sx = Math.sin(a) * 4.2;
+          const sz = Math.cos(a) * 6.8;
+          const isStem = i === 0 || i === N / 2; // Tall prow & stern stones!
+          const sh = isStem ? 3.4 : 1.9 + (i % 3) * 0.35;
+          const sw = isStem ? 1.15 : 0.85;
+          const sd = isStem ? 0.75 : 0.58;
+          const sm = M4.ch(M4.T(sx, sh * 0.46, sz), M4.RY(a + 0.15), M4.RZ((i % 2 ? 1 : -1) * 0.06));
+          sk.box(sm, sw, sh, sd, i % 2 ? granA : granB);
+          // Moss cap on top of each standing stone
+          sk.box(M4.mul(sm, M4.T(0, sh * 0.52, 0)), sw * 0.88, 0.18, sd * 0.88, moss);
+          // Subtle glowing carved rune line on prow & stern stones
+          if (isStem) {
+            sk.box(M4.mul(sm, M4.T(0, 0.2, (i === 0 ? -1 : 1) * (sd * 0.52))), 0.16, 1.4, 0.05, rune);
+            sk.box(M4.mul(sm, M4.T(0, 0.55, (i === 0 ? -1 : 1) * (sd * 0.52))), 0.55, 0.14, 0.05, rune);
+          }
+        }
+        // Soft mossy flat central hearth stone
+        sk.cyl(M4.T(0, 0.02, 0), 1.6, 1.4, 0.32, 8, granB, true);
+        sk.cyl(M4.T(0, 0.32, 0), 1.25, 1.1, 0.12, 8, moss, true);
+        return ENG.mesh(sk);
+      })(),
     };
   }
 
@@ -1963,6 +2013,8 @@ const MODELS = (() => {
       elk,
       wolf,
       apple: ap.apple,
+      kanelbulle: ap.kanelbulle,
+      sanctuary: ap.sanctuary,
       pin: ap.pin,
       props,
       border,
