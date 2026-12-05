@@ -580,6 +580,22 @@
     e.preventDefault();
   }, { passive: false });
 
+  // Prevent mobile double-tap-to-zoom & Safari pinch-zoom across buttons, canvas & HUD
+  let lastTouchEnd = 0;
+  document.addEventListener('touchend', e => {
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    const now = Date.now();
+    if (now - lastTouchEnd <= 320) e.preventDefault();
+    lastTouchEnd = now;
+  }, { passive: false });
+  document.addEventListener('dblclick', e => {
+    const tag = e.target && e.target.tagName;
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+  document.addEventListener('gesturechange', e => e.preventDefault(), { passive: false });
+
   // Mobile Touch Controls (virtual left joystick + right orbit drag)
   let joy = null, jx = 0, jz = 0, drag = null;
   const jb = document.getElementById('joy'), jk = document.getElementById('knob');
@@ -637,7 +653,7 @@
       pauseOv.classList.toggle('on', paused);
     });
   }
-  mm.addEventListener('pointerdown', e => { e.stopPropagation(); mmBig = !mmBig; mm.classList.toggle('big', mmBig); });
+  mm.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); mmBig = !mmBig; mm.classList.toggle('big', mmBig); });
 
   // UI Buttons
   document.getElementById('go').addEventListener('click', () => {

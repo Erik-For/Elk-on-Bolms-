@@ -4,8 +4,8 @@
 <title>Elk on Bolmsö</title>
 <style>
 :root{color-scheme:dark;--red:#a3271b;--red-d:#6b170f;--gold:#f7c948;--ink:#fff;--bg:#9bc2df;--panel:#131a16e6;--border:#ffffff33}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);touch-action:none;overscroll-behavior:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
 
@@ -46,7 +46,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
 #chase-bar{height:100%;width:0%;background:linear-gradient(90deg,#10b981,#6ee7b7);transition:width .1s linear}
 @keyframes sirenBorder{0%{border-color:#ff3b30;box-shadow:0 0 14px #ff3b3088}100%{border-color:#2b7fff;box-shadow:0 0 14px #2b7fff88}}
 @keyframes evadeBlink{0%{opacity:1}100%{opacity:.28}}
-#mm{width:116px;height:186px;border:2px solid #fff;border-radius:10px;box-shadow:0 4px 16px #0008;transition:width .2s,height .2s;cursor:pointer;background:#1a2b20}
+#mm{width:116px;height:186px;border:2px solid #fff;border-radius:10px;box-shadow:0 4px 16px #0008;transition:width .2s,height .2s;cursor:pointer;background:#1a2b20;touch-action:none}
 #mm.big{width:min(70vw,340px);height:min(78vh,calc(min(70vw,340px)*1.6))}
 
 /* Center reticle & alerts */
