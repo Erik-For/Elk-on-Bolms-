@@ -68,7 +68,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:16px/1.
 <li><b>Swim:</b> wade into the lake. Elks are good swimmers.</li>
 <li>Keyboard: WASD or arrows, Shift to gallop, Space to jump.</li>
 </ul>
-<h2>Fastest elks · all 25 apples</h2><ol class="hs" id="hs"></ol>
+<h2>Fastest elks · all 25 apples</h2><ol class="hs" id="hs"></ol><p class="src where" style="margin-top:-8px"></p>
 <button id="go" disabled>Loading the island…</button>
 <p class="src">World traced from your satellite screenshot: about 380 × 620 m around the pin.</p>
 </div></div>
@@ -77,7 +77,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:16px/1.
 <div id="saveBox"><input id="nm" maxlength="16" placeholder="Your name" autocomplete="off" enterkeyhint="done"><button class="pb" id="save">Save to high scores</button></div>
 <h2>Fastest elks</h2><ol class="hs" id="hs2"></ol>
 <button class="pb alt" id="again">Run again</button>
-<p class="src">Scores are saved on this device.</p>
+<p class="src where">Scores are saved on this device.</p>
 </div></div>
 <div id="err"></div>
 <script>window.onerror=(m,s,l)=>{if(document.getElementById('err').dataset.nogl)return true;document.getElementById('err').textContent='Error: '+m+' (line '+l+')'};</script>
@@ -290,17 +290,27 @@ mm.addEventListener('pointerdown',e=>{e.stopPropagation();mmBig=!mmBig;mm.classL
 let got=0,won=false,runT=0,lastSec=-1;const tmEl=document.getElementById('tm');
 
 const fmt=t=>{const m=Math.floor(t/60),x=t-m*60;return m+':'+(x<10?'0':'')+x.toFixed(1)};
-function loadHS(){try{return JSON.parse(localStorage.getItem('elkHS')||'[]')}catch(e){return[]}}
-function renderHS(el,hi){const L=loadHS();el.textContent='';if(!L.length){const li=document.createElement('li');li.className='empty';li.textContent='No runs yet. Be the first elk to eat all 25 apples.';el.append(li);return}
- L.slice(0,10).forEach((r,i)=>{const li=document.createElement('li');if(i===hi)li.className='me';
+// Shared high scores: fill in your Supabase project URL and anon (public) key. Empty = scores stay on this device.
+const SB_URL='',SB_KEY='';
+const SBH={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'};
+function loadLocal(){try{return JSON.parse(localStorage.getItem('elkHS')||'[]')}catch(e){return[]}}
+const dstr=d=>d.getDate()+'/'+(d.getMonth()+1)+' '+d.getFullYear();
+let online=false;
+async function getScores(){if(SB_URL){try{const r=await fetch(SB_URL+'/rest/v1/scores?select=name,time_s,created_at&order=time_s.asc&limit=10',{headers:SBH});
+  if(r.ok){online=true;return(await r.json()).map(x=>({n:x.name,t:x.time_s,d:dstr(new Date(x.created_at))}))}}catch(e){}}
+ online=false;return loadLocal()}
+async function renderHS(el,me){el.textContent='';const w=document.createElement('li');w.className='empty';w.textContent='Loading scores…';el.append(w);
+ const L=await getScores();el.textContent='';const note=document.querySelectorAll('.where');note.forEach(n=>n.textContent=online?'Shared high scores for everyone.':'Scores are saved on this device.');
+ if(!L.length){const li=document.createElement('li');li.className='empty';li.textContent='No runs yet. Be the first elk to eat all 25 apples.';el.append(li);return}
+ let marked=false;L.slice(0,10).forEach((r,i)=>{const li=document.createElement('li');if(me&&!marked&&r.n===me.n&&Math.abs(r.t-me.t)<.05){li.className='me';marked=true}
   [['r',i+1],['n',r.n],['t',fmt(r.t)],['d',r.d]].forEach(([c,v])=>{const sp=document.createElement('span');sp.className=c;sp.textContent=v;li.append(sp)});el.append(li)})}
 renderHS(document.getElementById('hs'));
 function showWin(){const t=runT;document.getElementById('wt').textContent=fmt(t);const nm=document.getElementById('nm');try{nm.value=localStorage.getItem('elkName')||''}catch(e){}
- renderHS(document.getElementById('hs2'));document.getElementById('win').classList.add('on');
- const save=()=>{const n=(nm.value.trim()||'Anonymous elk').slice(0,16);const d=new Date();const L=loadHS();
-  const rec={n,t:Math.round(t*10)/10,d:d.getDate()+'/'+(d.getMonth()+1)+' '+d.getFullYear()};L.push(rec);L.sort((a,b)=>a.t-b.t);
-  try{localStorage.setItem('elkHS',JSON.stringify(L.slice(0,10)));localStorage.setItem('elkName',n)}catch(e){}
-  document.getElementById('saveBox').style.display='none';renderHS(document.getElementById('hs2'),loadHS().indexOf(loadHS().find(r=>r.t===rec.t&&r.n===n)))};
+ renderHS(document.getElementById('hs2'));document.getElementById('win').classList.add('on');let busy=false;
+ const save=async()=>{if(busy)return;busy=true;const n=(nm.value.trim()||'Anonymous elk').slice(0,16);const rec={n,t:Math.round(t*10)/10,d:dstr(new Date())};
+  const L=loadLocal();L.push(rec);L.sort((a,b)=>a.t-b.t);try{localStorage.setItem('elkHS',JSON.stringify(L.slice(0,10)));localStorage.setItem('elkName',n)}catch(e){}
+  if(SB_URL){try{await fetch(SB_URL+'/rest/v1/scores',{method:'POST',headers:{...SBH,Prefer:'return=minimal'},body:JSON.stringify({name:n,time_s:rec.t})})}catch(e){}}
+  document.getElementById('saveBox').style.display='none';renderHS(document.getElementById('hs2'),rec)};
  document.getElementById('save').onclick=save;nm.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')save()};nm.onkeyup=e=>e.stopPropagation()}
 document.getElementById('again').addEventListener('click',()=>location.reload());
 const cnt=document.getElementById('cnt'),msg=document.getElementById('msg');
