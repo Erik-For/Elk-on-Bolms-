@@ -64,6 +64,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
   #keys-bar{display:none}
   #touch-ui{display:block}
 }
+body.touch #keys-bar{display:none}
+body.touch #touch-ui{display:block}
 #joy{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid #ffffff99;background:#ffffff22;display:none;pointer-events:none;z-index:11}
 #knob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:#fffd;transform:translate(-50%,-50%);box-shadow:0 2px 6px #0005}
 .btn{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 20px);width:68px;height:68px;border-radius:50%;border:3px solid #fff;background:var(--red);color:#fff;font:700 14px inherit;box-shadow:0 4px 0 var(--red-d);touch-action:none;z-index:11;cursor:pointer}
@@ -71,9 +73,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
 #bash{right:calc(env(safe-area-inset-right) + 96px);background:#c76d16;box-shadow:0 4px 0 #7a3e09}
 #bellow{right:calc(env(safe-area-inset-right) + 18px);bottom:calc(env(safe-area-inset-bottom) + 98px);width:54px;height:54px;font-size:12px;background:#3a4f7a;box-shadow:0 4px 0 #1f2c48}
 #zoom{right:calc(env(safe-area-inset-right) + 82px);bottom:calc(env(safe-area-inset-bottom) + 98px);width:54px;height:54px;font-size:12px;background:#2f4d2a;box-shadow:0 4px 0 #1a2c17}
+#pause-btn{left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 20px);width:48px;height:48px;font-size:15px;background:#1b2620d8;border-width:2px;box-shadow:0 3px 0 #0c120f}
+#touch-hint{position:fixed;left:74px;bottom:calc(env(safe-area-inset-bottom) + 28px);font-size:12px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none;z-index:10;max-width:44vw;opacity:.85;transition:opacity .5s}
+#touch-hint.hide{opacity:0}
+@media (max-width:520px){
+  .bars{width:136px}
+  #stars{font-size:18px;padding:4px 8px}
+  #mm{width:88px;height:168px}
+  .btn{width:64px;height:64px;font-size:13px}
+  #bash{right:calc(env(safe-area-inset-right) + 90px)}
+}
 
 /* Overlays: Intro, Pause, Busted/Wolf/Victory */
-.overlay{position:fixed;inset:0;display:none;place-items:center;background:linear-gradient(#0b1811d8,#08110cee);padding:20px;z-index:30;backdrop-filter:blur(4px)}
+.overlay{position:fixed;inset:0;display:none;place-items:center;background:linear-gradient(#0b1811d8,#08110cee);padding:16px;z-index:30;backdrop-filter:blur(4px);overflow-y:auto}
 .overlay.on{display:grid}
 .card{max-width:460px;width:100%;background:#f6f3ea;color:#1d1d1b;border-radius:16px;padding:24px 24px 20px;border:3px solid #fff;box-shadow:0 14px 48px #000a;position:relative;overflow:hidden}
 .card::before{content:"";position:absolute;inset:0 0 auto 0;height:10px;background:var(--red)}
@@ -139,6 +151,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
 
 <div id="touch-ui">
   <div id="joy"><div id="knob"></div></div>
+  <button class="btn" id="pause-btn" aria-label="Pause">❚❚</button>
+  <div id="touch-hint">Drag left to run (push far to gallop) · Drag right to look</div>
   <button class="btn" id="bellow">Call</button>
   <button class="btn" id="zoom">Zoom</button>
   <button class="btn" id="bash">Ram</button>
@@ -6557,7 +6571,14 @@ const POLICE = (() => {
   const endCard = document.getElementById('end-card');
   const mm = document.getElementById('mm');
   const mx = mm.getContext('2d');
-  const isTouch = matchMedia('(pointer:coarse)').matches;
+  let isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && (navigator.maxTouchPoints || 0) > 0);
+  function enableTouchMode() {
+    if (!isTouch) {
+      isTouch = true;
+      if (document.body && document.body.classList) document.body.classList.add('touch');
+    }
+  }
+  if (isTouch && document.body && document.body.classList) document.body.classList.add('touch');
 
   let msgTimer = 0;
   function say(text, ms = 2500) {
@@ -6789,10 +6810,14 @@ const POLICE = (() => {
   // Mobile Touch Controls (virtual left joystick + right orbit drag)
   let joy = null, jx = 0, jz = 0, drag = null;
   const jb = document.getElementById('joy'), jk = document.getElementById('knob');
+  const touchHint = document.getElementById('touch-hint');
   cv.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') enableTouchMode();
     if (e.pointerType !== 'touch' && !isTouch) return;
+    if (!started || paused || ended) return;
     AUDIO.init();
-    cv.setPointerCapture(e.pointerId);
+    if (touchHint) touchHint.classList.add('hide');
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     if (e.clientX < innerWidth * 0.45 && !joy) {
       joy = { id: e.pointerId, x: e.clientX, y: e.clientY };
       jb.style.display = 'block';
@@ -6804,6 +6829,7 @@ const POLICE = (() => {
     }
   });
   cv.addEventListener('pointermove', e => {
+    if (!started || paused || ended) return;
     if (joy && e.pointerId === joy.id) {
       let dx = e.clientX - joy.x, dy = e.clientY - joy.y;
       const l = Math.hypot(dx, dy), m = 55;
@@ -6824,10 +6850,20 @@ const POLICE = (() => {
   cv.addEventListener('pointerup', endTouch);
   cv.addEventListener('pointercancel', endTouch);
 
-  document.getElementById('jump').addEventListener('pointerdown', e => { e.stopPropagation(); AUDIO.init(); doJump(); });
-  document.getElementById('bash').addEventListener('pointerdown', e => { e.stopPropagation(); AUDIO.init(); doRam(); });
-  document.getElementById('bellow').addEventListener('pointerdown', e => { e.stopPropagation(); AUDIO.init(); doBellow(); });
-  document.getElementById('zoom').addEventListener('pointerdown', e => { e.stopPropagation(); camDist = camDist > 13 ? 7 : (camDist > 8.5 ? 16 : 10.5); });
+  document.getElementById('jump').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); AUDIO.init(); doJump(); });
+  document.getElementById('bash').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); AUDIO.init(); doRam(); });
+  document.getElementById('bellow').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); AUDIO.init(); doBellow(); });
+  document.getElementById('zoom').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); camDist = camDist > 13 ? 7 : (camDist > 8.5 ? 16 : 10.5); });
+  const pauseBtn = document.getElementById('pause-btn');
+  if (pauseBtn) {
+    pauseBtn.addEventListener('pointerdown', e => {
+      e.stopPropagation(); e.preventDefault();
+      if (!started || ended) return;
+      paused = !paused;
+      joy = null; jx = jz = 0; drag = null; jb.style.display = 'none';
+      pauseOv.classList.toggle('on', paused);
+    });
+  }
   mm.addEventListener('pointerdown', e => { e.stopPropagation(); mmBig = !mmBig; mm.classList.toggle('big', mmBig); });
 
   // UI Buttons
@@ -6840,7 +6876,9 @@ const POLICE = (() => {
     } else if (cv.requestPointerLock) {
       try { cv.requestPointerLock(); } catch (e) {}
     }
-    say('Find all ' + APPLES.length + ' apples — or Click/F to smash things & attract POLIS!', 3500);
+    say(isTouch
+      ? 'Find all ' + APPLES.length + ' apples — or tap Ram to smash things & attract POLIS!'
+      : 'Find all ' + APPLES.length + ' apples — or Click/F to smash things & attract POLIS!', 3500);
   });
 
   document.getElementById('resume').addEventListener('click', () => {
@@ -7477,6 +7515,8 @@ const POLICE = (() => {
       const goBtn = document.getElementById('go');
       goBtn.disabled = false;
       goBtn.textContent = isTouch ? 'Start Running' : 'Click to Start & Lock Cursor';
+      const resumeBtn = document.getElementById('resume');
+      if (resumeBtn && isTouch) resumeBtn.textContent = 'Resume';
     }
   }
 

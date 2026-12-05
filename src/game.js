@@ -285,7 +285,14 @@
   const endCard = document.getElementById('end-card');
   const mm = document.getElementById('mm');
   const mx = mm.getContext('2d');
-  const isTouch = matchMedia('(pointer:coarse)').matches;
+  let isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && (navigator.maxTouchPoints || 0) > 0);
+  function enableTouchMode() {
+    if (!isTouch) {
+      isTouch = true;
+      if (document.body && document.body.classList) document.body.classList.add('touch');
+    }
+  }
+  if (isTouch && document.body && document.body.classList) document.body.classList.add('touch');
 
   let msgTimer = 0;
   function say(text, ms = 2500) {
@@ -517,10 +524,14 @@
   // Mobile Touch Controls (virtual left joystick + right orbit drag)
   let joy = null, jx = 0, jz = 0, drag = null;
   const jb = document.getElementById('joy'), jk = document.getElementById('knob');
+  const touchHint = document.getElementById('touch-hint');
   cv.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') enableTouchMode();
     if (e.pointerType !== 'touch' && !isTouch) return;
+    if (!started || paused || ended) return;
     AUDIO.init();
-    cv.setPointerCapture(e.pointerId);
+    if (touchHint) touchHint.classList.add('hide');
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     if (e.clientX < innerWidth * 0.45 && !joy) {
       joy = { id: e.pointerId, x: e.clientX, y: e.clientY };
       jb.style.display = 'block';
@@ -532,6 +543,7 @@
     }
   });
   cv.addEventListener('pointermove', e => {
+    if (!started || paused || ended) return;
     if (joy && e.pointerId === joy.id) {
       let dx = e.clientX - joy.x, dy = e.clientY - joy.y;
       const l = Math.hypot(dx, dy), m = 55;
@@ -552,10 +564,20 @@
   cv.addEventListener('pointerup', endTouch);
   cv.addEventListener('pointercancel', endTouch);
 
-  document.getElementById('jump').addEventListener('pointerdown', e => { e.stopPropagation(); AUDIO.init(); doJump(); });
-  document.getElementById('bash').addEventListener('pointerdown', e => { e.stopPropagation(); AUDIO.init(); doRam(); });
-  document.getElementById('bellow').addEventListener('pointerdown', e => { e.stopPropagation(); AUDIO.init(); doBellow(); });
-  document.getElementById('zoom').addEventListener('pointerdown', e => { e.stopPropagation(); camDist = camDist > 13 ? 7 : (camDist > 8.5 ? 16 : 10.5); });
+  document.getElementById('jump').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); AUDIO.init(); doJump(); });
+  document.getElementById('bash').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); AUDIO.init(); doRam(); });
+  document.getElementById('bellow').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); AUDIO.init(); doBellow(); });
+  document.getElementById('zoom').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); camDist = camDist > 13 ? 7 : (camDist > 8.5 ? 16 : 10.5); });
+  const pauseBtn = document.getElementById('pause-btn');
+  if (pauseBtn) {
+    pauseBtn.addEventListener('pointerdown', e => {
+      e.stopPropagation(); e.preventDefault();
+      if (!started || ended) return;
+      paused = !paused;
+      joy = null; jx = jz = 0; drag = null; jb.style.display = 'none';
+      pauseOv.classList.toggle('on', paused);
+    });
+  }
   mm.addEventListener('pointerdown', e => { e.stopPropagation(); mmBig = !mmBig; mm.classList.toggle('big', mmBig); });
 
   // UI Buttons
@@ -568,7 +590,9 @@
     } else if (cv.requestPointerLock) {
       try { cv.requestPointerLock(); } catch (e) {}
     }
-    say('Find all ' + APPLES.length + ' apples — or Click/F to smash things & attract POLIS!', 3500);
+    say(isTouch
+      ? 'Find all ' + APPLES.length + ' apples — or tap Ram to smash things & attract POLIS!'
+      : 'Find all ' + APPLES.length + ' apples — or Click/F to smash things & attract POLIS!', 3500);
   });
 
   document.getElementById('resume').addEventListener('click', () => {
@@ -1205,6 +1229,8 @@
       const goBtn = document.getElementById('go');
       goBtn.disabled = false;
       goBtn.textContent = isTouch ? 'Start Running' : 'Click to Start & Lock Cursor';
+      const resumeBtn = document.getElementById('resume');
+      if (resumeBtn && isTouch) resumeBtn.textContent = 'Resume';
     }
   }
 
