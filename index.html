@@ -33,11 +33,26 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:16px/1.
 #go{width:100%;height:54px;border:0;border-radius:12px;background:var(--red);color:#fff;font:700 18px Rubik,sans-serif;box-shadow:0 4px 0 #6b170f}
 #go:disabled{opacity:.6}
 .src{font-size:12px;color:#555;margin-top:12px}
+.tm{margin-left:4px;padding-left:10px;border-left:2px solid #ffffff66;font-variant-numeric:tabular-nums}
+#intro,.ov{overflow:auto}
+.card{max-height:calc(100dvh - 40px);overflow:auto}
+.card h2{font-size:17px;margin:14px 0 6px;color:#2f4d2a}
+.hs{list-style:none;margin:0 0 14px;padding:0;border-top:2px solid #2f4d2a;font-size:15px}
+.hs li{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:10px;align-items:baseline;padding:6px 2px;border-bottom:1px solid #d9d3c3}
+.hs .r{font-weight:700;color:var(--red)}.hs .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hs .t{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}.hs .d{color:#777;font-size:13px;white-space:nowrap}
+.hs li.me{background:#f2dcc0}.hs .empty{display:block;color:#666;border:0;padding:8px 0}
+.ov{position:fixed;inset:0;display:none;place-items:center;background:#0b1a10cc;padding:20px}
+.ov.on{display:grid}
+.big{font-size:44px;font-weight:700;color:var(--red);margin:4px 0 10px;font-variant-numeric:tabular-nums}
+#nm{width:100%;height:48px;font:500 16px Rubik,sans-serif;padding:0 12px;border:2px solid #2f4d2a;border-radius:10px;margin-bottom:10px;background:#fff;color:#1d1d1b;user-select:text;-webkit-user-select:text}
+.pb{width:100%;height:50px;border:0;border-radius:12px;background:var(--red);color:#fff;font:700 17px Rubik,sans-serif;box-shadow:0 4px 0 #6b170f;margin-bottom:10px}
+.pb.alt{background:#2f4d2a;box-shadow:0 4px 0 #1a2c17}
 #err{position:fixed;bottom:0;left:0;right:0;color:#fff;background:#a00;font-size:13px;padding:4px;display:none}
 #err:not(:empty){display:block}
 </style></head><body>
 <canvas id="c"></canvas>
-<div class="hud"><span class="ap"></span><span><span id="cnt">0</span> / <span id="tot">25</span></span></div>
+<div class="hud"><span class="ap"></span><span><span id="cnt">0</span> / <span id="tot">25</span></span><span class="tm" id="tm">0:00</span></div>
 <canvas id="mm" width="340" height="550"></canvas>
 <div id="joy"><div id="knob"></div></div>
 <button class="btn" id="zoom">Zoom</button>
@@ -53,8 +68,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:16px/1.
 <li><b>Swim:</b> wade into the lake. Elks are good swimmers.</li>
 <li>Keyboard: WASD or arrows, Shift to gallop, Space to jump.</li>
 </ul>
+<h2>Fastest elks · all 25 apples</h2><ol class="hs" id="hs"></ol>
 <button id="go" disabled>Loading the island…</button>
 <p class="src">World traced from your satellite screenshot: about 380 × 620 m around the pin.</p>
+</div></div>
+<div class="ov" id="win"><div class="card">
+<h1>All apples eaten!</h1><p>Your time</p><div class="big" id="wt">0:00</div>
+<div id="saveBox"><input id="nm" maxlength="16" placeholder="Your name" autocomplete="off" enterkeyhint="done"><button class="pb" id="save">Save to high scores</button></div>
+<h2>Fastest elks</h2><ol class="hs" id="hs2"></ol>
+<button class="pb alt" id="again">Run again</button>
+<p class="src">Scores are saved on this device.</p>
 </div></div>
 <div id="err"></div>
 <script>window.onerror=(m,s,l)=>{if(document.getElementById('err').dataset.nogl)return true;document.getElementById('err').textContent='Error: '+m+' (line '+l+')'};</script>
@@ -264,7 +287,23 @@ document.getElementById('zoom').addEventListener('pointerdown',e=>{e.stopPropaga
 const mm=document.getElementById('mm'),mx=mm.getContext('2d');const gi=new Image();let mmBig=false;
 mm.addEventListener('pointerdown',e=>{e.stopPropagation();mmBig=!mmBig;mm.classList.toggle('big',mmBig)});
 // ---------- game ----------
-let got=0,won=false;const cnt=document.getElementById('cnt'),msg=document.getElementById('msg');
+let got=0,won=false,runT=0,lastSec=-1;const tmEl=document.getElementById('tm');
+
+const fmt=t=>{const m=Math.floor(t/60),x=t-m*60;return m+':'+(x<10?'0':'')+x.toFixed(1)};
+function loadHS(){try{return JSON.parse(localStorage.getItem('elkHS')||'[]')}catch(e){return[]}}
+function renderHS(el,hi){const L=loadHS();el.textContent='';if(!L.length){const li=document.createElement('li');li.className='empty';li.textContent='No runs yet. Be the first elk to eat all 25 apples.';el.append(li);return}
+ L.slice(0,10).forEach((r,i)=>{const li=document.createElement('li');if(i===hi)li.className='me';
+  [['r',i+1],['n',r.n],['t',fmt(r.t)],['d',r.d]].forEach(([c,v])=>{const sp=document.createElement('span');sp.className=c;sp.textContent=v;li.append(sp)});el.append(li)})}
+renderHS(document.getElementById('hs'));
+function showWin(){const t=runT;document.getElementById('wt').textContent=fmt(t);const nm=document.getElementById('nm');try{nm.value=localStorage.getItem('elkName')||''}catch(e){}
+ renderHS(document.getElementById('hs2'));document.getElementById('win').classList.add('on');
+ const save=()=>{const n=(nm.value.trim()||'Anonymous elk').slice(0,16);const d=new Date();const L=loadHS();
+  const rec={n,t:Math.round(t*10)/10,d:d.getDate()+'/'+(d.getMonth()+1)+' '+d.getFullYear()};L.push(rec);L.sort((a,b)=>a.t-b.t);
+  try{localStorage.setItem('elkHS',JSON.stringify(L.slice(0,10)));localStorage.setItem('elkName',n)}catch(e){}
+  document.getElementById('saveBox').style.display='none';renderHS(document.getElementById('hs2'),loadHS().indexOf(loadHS().find(r=>r.t===rec.t&&r.n===n)))};
+ document.getElementById('save').onclick=save;nm.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')save()};nm.onkeyup=e=>e.stopPropagation()}
+document.getElementById('again').addEventListener('click',()=>location.reload());
+const cnt=document.getElementById('cnt'),msg=document.getElementById('msg');
 function say(t,ms=2600){msg.textContent=t;msg.classList.add('on');clearTimeout(say.t);say.t=setTimeout(()=>msg.classList.remove('on'),ms)}
 function move(dt){let ix=jx,iz=jz;if(K.KeyW||K.ArrowUp)iz=1;if(K.KeyS||K.ArrowDown)iz=-1;if(K.KeyA||K.ArrowLeft)ix=-1;if(K.KeyD||K.ArrowRight)ix=1;
  let mag=Math.min(1,Math.hypot(ix,iz));if((K.ShiftLeft||K.ShiftRight)&&mag>0)mag=1;else if(mag>0&&!joy)mag=.55;
@@ -287,7 +326,7 @@ function move(dt){let ix=jx,iz=jz;if(K.KeyW||K.ArrowUp)iz=1;if(K.KeyS||K.ArrowDo
  elk.ph+=dt*(elk.sp<5?elk.sp*2.1:6+elk.sp*.75);elk.idle=elk.sp<.3?elk.idle+dt:0;
  if(ml>.01&&!drag&&performance.now()-lastDrag>1500&&elk.sp>1){let d=elk.h+Math.PI-camYaw;d=Math.atan2(Math.sin(d),Math.cos(d));camYaw+=d*Math.min(1,dt*1.4)}
  for(const a of APPLES)if(!a.got&&Math.hypot(a.x-elk.x,a.z-elk.z)<2.4){a.got=true;got++;cnt.textContent=got;
-  if(got===APPLES.length){won=true;say('All apples eaten! The elk of Bolmsö is very full.',6000)}else say(['Mums!','Crunch!','Delicious apple','Another one!'][got%4]+'  '+got+' / '+APPLES.length,1400)}}
+  if(got===APPLES.length){won=true;say('All apples eaten! '+fmt(runT),3000);setTimeout(showWin,1600)}else say(['Mums!','Crunch!','Delicious apple','Another one!'][got%4]+'  '+got+' / '+APPLES.length,1400)}}
 function drawElk(){const gallop=elk.sp>6,a=Math.min(1,elk.sp/4);const bob=gallop?Math.abs(Math.sin(elk.ph))*.12:Math.sin(elk.ph*2)*.03*a;
  const pitch=gallop?Math.sin(elk.ph)*.05:0;const E=M4.ch(M4.T(elk.x,elk.y+bob,elk.z),M4.RY(elk.h),M4.RX(pitch));
  draw(body,E);const graze=Math.min(1,Math.max(0,elk.idle-3)*.6);const hp=-.15+graze*1.15+Math.sin(elk.ph*2)*.05*a+Math.sin(performance.now()*.002)*.03;
@@ -298,7 +337,7 @@ function drawElk(){const gallop=elk.sp>6,a=Math.min(1,elk.sp/4);const bob=gallop
   const H=M4.ch(E,M4.T(x,y,z),M4.RX(-u));draw(legU,H);draw(legL,M4.ch(H,M4.T(0,-.72,0),M4.RX(k)))}}
 let t0=performance.now(),T=0,fpsA=60;
 function frame(now){const dt=Math.min(.05,(now-t0)/1000);t0=now;T+=dt;fpsA=fpsA*.95+.05/dt;
- if(started)move(dt);
+ if(started){move(dt);if(!won){runT+=dt;const sc=Math.floor(runT);if(sc!==lastSec){lastSec=sc;tmEl.textContent=Math.floor(sc/60)+':'+String(sc%60).padStart(2,'0')}}}
  const dpr=Math.min(devicePixelRatio||1,fpsA<35?1:1.5),w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
  gl.viewport(0,0,w,h);gl.clearColor(...FOGC,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.disable(gl.BLEND);
  const tgt=[elk.x,elk.y+2.2,elk.z];let eye=[tgt[0]+Math.sin(camYaw)*Math.cos(camPitch)*camDist,tgt[1]+Math.sin(camPitch)*camDist,tgt[2]+Math.cos(camYaw)*Math.cos(camPitch)*camDist];
@@ -337,7 +376,7 @@ document.getElementById('tot').textContent=APPLES.length;
 document.getElementById('go').addEventListener('click',()=>{started=true;document.getElementById('intro').style.display='none';
  try{const r=document.documentElement;if(matchMedia('(pointer:coarse)').matches&&r.requestFullscreen)r.requestFullscreen().catch(()=>{})}catch(e){}
  say('Find the 25 apples hidden around Bollstad',3000)});
-window.__elk=elk;window.__start=()=>{started=true;document.getElementById('intro').style.display='none'};window.__cam=v=>{camYaw=v.yaw??camYaw;camPitch=v.pitch??camPitch;camDist=v.dist??camDist};
+window.__elk=elk;window.__apples=APPLES;window.__start=()=>{started=true;document.getElementById('intro').style.display='none'};window.__cam=v=>{camYaw=v.yaw??camYaw;camPitch=v.pitch??camPitch;camDist=v.dist??camDist};
 requestAnimationFrame(frame);
 }
 
