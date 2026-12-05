@@ -42,7 +42,7 @@ class Geo{constructor(){this.d=[]}
 // ---------- GL ----------
 const cv=document.getElementById('c');
 const gl=cv.getContext('webgl2',{antialias:true,powerPreference:'high-performance'});
-if(!gl){document.getElementById('err').textContent='Your browser does not support WebGL2.';throw 0}
+if(!gl){const g=document.getElementById('go');g.textContent='This browser can\'t run 3D (WebGL2 is off)';document.getElementById('err').dataset.nogl=1;throw 0}
 const VS=`#version 300 es
 layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in vec3 aC;layout(location=3)in vec2 aU;
 layout(location=4)in vec4 iP;layout(location=5)in vec3 iT;

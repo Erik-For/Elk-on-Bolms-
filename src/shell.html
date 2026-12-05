@@ -57,7 +57,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:16px/1.
 <p class="src">World traced from your satellite screenshot: about 380 × 620 m around the pin.</p>
 </div></div>
 <div id="err"></div>
-<script>window.onerror=(m,s,l)=>{document.getElementById('err').textContent='Error: '+m+' (line '+l+')'};</script>
+<script>window.onerror=(m,s,l)=>{if(document.getElementById('err').dataset.nogl)return true;document.getElementById('err').textContent='Error: '+m+' (line '+l+')'};</script>
 <script>
 /*WORLD*/
 </script>
