@@ -1,276 +1,1234 @@
-{
-// ---------- math ----------
-const M4={
- id:()=>{const m=new Float32Array(16);m[0]=m[5]=m[10]=m[15]=1;return m},
- mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s}return o},
- T(x,y,z){const m=M4.id();m[12]=x;m[13]=y;m[14]=z;return m},
- S(x,y,z){const m=M4.id();m[0]=x;m[5]=y;m[10]=z;return m},
- RY(a){const m=M4.id(),c=Math.cos(a),s=Math.sin(a);m[0]=c;m[2]=-s;m[8]=s;m[10]=c;return m},
- RX(a){const m=M4.id(),c=Math.cos(a),s=Math.sin(a);m[5]=c;m[6]=s;m[9]=-s;m[10]=c;return m},
- RZ(a){const m=M4.id(),c=Math.cos(a),s=Math.sin(a);m[0]=c;m[1]=s;m[4]=-s;m[5]=c;return m},
- persp(f,asp,n,fa){const t=1/Math.tan(f/2),m=new Float32Array(16);m[0]=t/asp;m[5]=t;m[10]=(fa+n)/(n-fa);m[11]=-1;m[14]=2*fa*n/(n-fa);return m},
- look(e,t,u){let z=[e[0]-t[0],e[1]-t[1],e[2]-t[2]];let l=Math.hypot(...z);z=z.map(v=>v/l);
-  let x=[u[1]*z[2]-u[2]*z[1],u[2]*z[0]-u[0]*z[2],u[0]*z[1]-u[1]*z[0]];l=Math.hypot(...x);x=x.map(v=>v/l);
-  const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
-  const m=M4.id();m[0]=x[0];m[4]=x[1];m[8]=x[2];m[1]=y[0];m[5]=y[1];m[9]=y[2];m[2]=z[0];m[6]=z[1];m[10]=z[2];
-  m[12]=-(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]);m[13]=-(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]);m[14]=-(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]);return m},
- ch(...ms){return ms.reduce((a,b)=>M4.mul(a,b))}
-};
-const tp=(m,p)=>[m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]];
-let seed=12345;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+// ---------- Main Game Controller: The Elk of Bolmsö ----------
+(() => {
+  const cv = document.getElementById('c');
+  const { gl, ok } = ENG.init(cv);
+  if (!ok) {
+    const g = document.getElementById('go');
+    g.textContent = "This browser can't run 3D (WebGL2 is off)";
+    document.getElementById('err').dataset.nogl = '1';
+    return;
+  }
 
-// ---------- geometry ----------
-class Geo{constructor(){this.d=[]}
- tri(a,b,c,col,n,uv){if(!n){const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];
-   let x=u[1]*v[2]-u[2]*v[1],y=u[2]*v[0]-u[0]*v[2],z=u[0]*v[1]-u[1]*v[0];const l=Math.hypot(x,y,z)||1;n=[[x/l,y/l,z/l]];}
-  const P=[a,b,c];for(let i=0;i<3;i++){const nn=n[i]||n[0],t=uv?uv[i]:[0,0];this.d.push(P[i][0],P[i][1],P[i][2],nn[0],nn[1],nn[2],col[0],col[1],col[2],t[0],t[1])}}
- quad(a,b,c,d,col){this.tri(a,b,c,col);this.tri(a,c,d,col)}
- box(m,sx,sy,sz,col){const x=sx/2,y=sy/2,z=sz/2,P=[[-x,-y,-z],[x,-y,-z],[x,y,-z],[-x,y,-z],[-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z]].map(p=>tp(m,p));
-  [[4,5,6,7],[1,0,3,2],[5,1,2,6],[0,4,7,3],[7,6,2,3],[0,1,5,4]].forEach(f=>this.quad(P[f[0]],P[f[1]],P[f[2]],P[f[3]],col))}
- cyl(m,r1,r2,h,seg,col,cap=true){for(let i=0;i<seg;i++){const a=i/seg*6.283,b=(i+1)/seg*6.283;
-   const p=(r,a,y)=>tp(m,[Math.cos(a)*r,y,Math.sin(a)*r]);
-   const A=p(r1,a,0),B=p(r1,b,0),C=p(r2,b,h),D=p(r2,a,h);
-   if(r2>0.001)this.quad(A,D,C,B,col);else this.tri(A,D,B,col);
-   if(cap&&r2>0.001)this.tri(tp(m,[0,h,0]),C,D,col)}}
- sph(m,r,seg,ring,col){const p=(i,j)=>{const t=j/ring*Math.PI,a=i/seg*6.283;return tp(m,[Math.sin(t)*Math.cos(a)*r,Math.cos(t)*r,Math.sin(t)*Math.sin(a)*r])};
-  for(let j=0;j<ring;j++)for(let i=0;i<seg;i++){const A=p(i,j),B=p(i+1,j),C=p(i+1,j+1),D=p(i,j+1);if(j>0)this.tri(A,B,D,col);if(j<ring-1)this.tri(B,C,D,col)}}
- roof(m,w,d,h,col){const x=w/2,z=d/2,P=[[-x,0,-z],[x,0,-z],[x,0,z],[-x,0,z],[-x,h,0],[x,h,0]].map(p=>tp(m,p));
-  this.quad(P[3],P[2],P[5],P[4],col);this.quad(P[1],P[0],P[4],P[5],col);this.tri(P[0],P[3],P[4],col);this.tri(P[2],P[1],P[5],col);
-  this.quad(P[0],P[1],P[2],P[3],col.map(c=>c*0.5))}
-}
+  // ---------- World Heightmap ----------
+  const Wd = WORLD;
+  const ox = Wd.ox, oz = Wd.oz, cell = Wd.cell, GW = Wd.gw, GH = Wd.gh;
+  const WM = Wd.W, HM = Wd.H;
+  const hraw = Uint8Array.from(atob(Wd.hgt), c => c.charCodeAt(0));
+  const HG = new Float32Array(GW * GH);
+  for (let i = 0; i < HG.length; i++) {
+    let v = hraw[i];
+    if (v > 127) v -= 256;
+    HG[i] = v / 20;
+  }
+  const hg = (i, j) => HG[Math.max(0, Math.min(GH - 1, j)) * GW + Math.max(0, Math.min(GW - 1, i))];
 
-// ---------- GL ----------
-const cv=document.getElementById('c');
-const gl=cv.getContext('webgl2',{antialias:true,powerPreference:'high-performance'});
-if(!gl){const g=document.getElementById('go');g.textContent='This browser can\'t run 3D (WebGL2 is off)';document.getElementById('err').dataset.nogl=1;throw 0}
-const VS=`#version 300 es
-layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in vec3 aC;layout(location=3)in vec2 aU;
-layout(location=4)in vec4 iP;layout(location=5)in vec3 iT;
-uniform mat4 uVP,uM;uniform float uT,uSw;uniform vec3 uCam;uniform vec3 uEl;out vec3 vC,vN,vW;out vec2 vU;
-void main(){vec3 p=aP*iP.w;float a=iP.x*12.9+iP.z*7.3;float c=cos(a),s=sin(a);mat2 r=mat2(c,-s,s,c);p.xz=r*p.xz;vec3 n=aN;n.xz=r*n.xz;
-p.xz+=uSw*vec2(sin(uT*1.3+iP.x*.3),cos(uT*1.1+iP.z*.3))*max(aP.y-2.,0.)*.02;
-if(uSw>.5){vec2 cp=iP.xz-uCam.xz,ce=uEl.xz-uCam.xz;float t=clamp(dot(cp,ce)/max(dot(ce,ce),.01),0.,1.);float dl=length(cp-ce*t);if(length(cp)<6.||(dl<2.2+iP.w&&t<.97))p*=0.;}
-vec4 w=uM*vec4(p+iP.xyz,1.);vW=w.xyz;vN=mat3(uM)*n;vC=aC*iT;vU=aU;gl_Position=uVP*w;}`;
-const FS=`#version 300 es
-precision highp float;in vec3 vC,vN,vW;in vec2 vU;uniform sampler2D uTx;uniform int uMd;uniform float uA,uT;uniform vec3 uL,uFC,uCam;uniform vec2 uF;out vec4 o;
-void main(){vec3 n=normalize(vN);float l=max(dot(n,uL),0.);vec3 col;float al=uA;
-if(uMd==1){vec3 t=texture(uTx,vU).rgb;t=pow(t,vec3(.92))*1.45*vec3(1.06,1.,.74);col=t*(.6+.1*n.y+.38*l)*vC;}
-else if(uMd==2){vec3 v=normalize(uCam-vW);float w=sin(vW.x*.9+uT*1.7)*sin(vW.z*1.1-uT*1.3)+.5*sin(vW.x*2.3-vW.z*1.7+uT*2.6);
- vec3 nn=normalize(vec3(w*.06,1.,w*.05));float fr=pow(1.-max(dot(v,nn),0.),3.);
- vec3 h=normalize(v+uL);float sp=pow(max(dot(nn,h),0.),90.)*.9;col=mix(vec3(.07,.15,.2),vec3(.62,.74,.82),fr*.9+.08)+sp;al=mix(.72,.95,fr);}
-else if(uMd==3){col=vC;}
-else if(uMd==4){float d=length(vU-.5)*2.;col=vec3(0);al=uA*(1.-smoothstep(.3,1.,d));}
-else{col=vC*(.5+.2*n.y+.62*l);}
-if(uMd!=3){float f=smoothstep(uF.x,uF.y,length(vW-uCam));col=mix(col,uFC,f);}
-o=vec4(col,al);}`;
-function sh(t,s){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(x);return x}
-const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);
-if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw gl.getProgramInfoLog(pr);gl.useProgram(pr);
-const U={};['uVP','uM','uT','uSw','uTx','uMd','uA','uL','uFC','uCam','uF','uEl'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
-function mesh(g){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
- gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(g.d),gl.STATIC_DRAW);const st=44;
- [[0,3,0],[1,3,12],[2,3,24],[3,2,36]].forEach(([l,n,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,st,o)});
- gl.bindVertexArray(null);return{vao,n:g.d.length/11}}
-function draw(ms,M,md=0,a=1){gl.bindVertexArray(ms.vao);gl.vertexAttrib4f(4,0,0,0,1);gl.vertexAttrib3f(5,1,1,1);
- gl.uniformMatrix4fv(U.uM,false,M||I);gl.uniform1i(U.uMd,md);gl.uniform1f(U.uA,a);gl.drawArrays(gl.TRIANGLES,0,ms.n)}
-const I=M4.id();
+  function hAt(x, z) {
+    const gx = (x - ox) / cell;
+    const gz = (z - oz) / cell;
+    // Outside bounds: smoothly clamp to edge height (no sharp cliff artifact!), deepening into Lake Bolmen on NW water side
+    const cx = Math.max(0, Math.min(GW - 1.0001, gx));
+    const cz = Math.max(0, Math.min(GH - 1.0001, gz));
+    const i = Math.floor(cx), j = Math.floor(cz);
+    const fx = cx - i, fz = cz - j;
+    let h =
+      hg(i, j) * (1 - fx) * (1 - fz) +
+      hg(i + 1, j) * fx * (1 - fz) +
+      hg(i, j + 1) * (1 - fx) * fz +
+      hg(i + 1, j + 1) * fx * fz;
+    if (gx < 0 || gz < 0 || gx > GW - 1 || gz > GH - 1) {
+      if (h < -0.1) {
+        const outD = Math.max(0, -gx, -gz, gx - (GW - 1), gz - (GH - 1)) * cell;
+        h = Math.max(-4.0, h - outD * 0.08);
+      }
+    }
+    return h;
+  }
 
-// ---------- world ----------
-const Wd=WORLD,ox=Wd.ox,oz=Wd.oz,cell=Wd.cell,GW=Wd.gw,GH=Wd.gh;
-const hraw=Uint8Array.from(atob(Wd.hgt),c=>c.charCodeAt(0));const HG=new Float32Array(GW*GH);
-for(let i=0;i<HG.length;i++){let v=hraw[i];if(v>127)v-=256;HG[i]=v/20}
-for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const e=Math.min(i,j,GW-1-i,GH-1-j);if(e<3&&HG[j*GW+i]>0){const t=e/3;HG[j*GW+i]=HG[j*GW+i]*t+.6*(1-t)}}
-const hg=(i,j)=>HG[Math.max(0,Math.min(GH-1,j))*GW+Math.max(0,Math.min(GW-1,i))];
-function hAt(x,z){const gx=(x-ox)/cell,gz=(z-oz)/cell,i=Math.floor(gx),j=Math.floor(gz),fx=gx-i,fz=gz-j;
- if(gx<0||gz<0||gx>GW-1||gz>GH-1)return (x<ox+5&&z<oz+250)||(z<oz+5&&x<-30)?-3:.6;
- return hg(i,j)*(1-fx)*(1-fz)+hg(i+1,j)*fx*(1-fz)+hg(i,j+1)*(1-fx)*fz+hg(i+1,j+1)*fx*fz}
-const WM=Wd.W,HM=Wd.H;
-// terrain
-const tg=new Geo();{const nrm=(i,j)=>{const dx=hg(i+1,j)-hg(i-1,j),dz=hg(i,j+1)-hg(i,j-1);const l=Math.hypot(dx,2*cell,dz);return[-dx/l,2*cell/l,-dz/l]};
- const P=(i,j)=>[ox+i*cell,hg(i,j),oz+j*cell],UV=(i,j)=>[i*cell/WM,j*cell/HM];
- for(let j=0;j<GH-1;j++)for(let i=0;i<GW-1;i++){
-  tg.tri(P(i,j),P(i,j+1),P(i+1,j+1),[1,1,1],[nrm(i,j),nrm(i,j+1),nrm(i+1,j+1)],[UV(i,j),UV(i,j+1),UV(i+1,j+1)]);
-  tg.tri(P(i,j),P(i+1,j+1),P(i+1,j),[1,1,1],[nrm(i,j),nrm(i+1,j+1),nrm(i+1,j)],[UV(i,j),UV(i+1,j+1),UV(i+1,j)])}}
-const terrain=mesh(tg);
-// outer land strips
-const og=new Geo(),OL=[.16,.27,.13];{const x0=ox,x1=ox+(GW-1)*cell,z0=oz,z1=oz+(GH-1)*cell,F=900,y=.6;
- const r=(a,b,c,d)=>og.quad([a,y,d],[b,y,d],[b,y,c],[a,y,c],OL);
- r(x1,x1+F,z0-F,z1+F);r(x0,x1,z1,z1+F);r(-30,x1,z0-F,z0);r(x0-F,x0,oz+250,z1+F);}
-const outer=mesh(og);
-// water
-const wg=new Geo();wg.quad([-1500,0,1500],[1500,0,1500],[1500,0,-1500],[-1500,0,-1500],[1,1,1]);const water=mesh(wg);
-// sky
-const sg=new Geo();{const top=[.36,.58,.85],hor=[.78,.86,.92];for(let j=0;j<8;j++)for(let i=0;i<16;i++){
- const p=(i,j)=>{const t=j/8*Math.PI/2,a=i/16*6.283;return[Math.cos(t)*Math.cos(a)*800,Math.sin(t)*800-60,Math.cos(t)*Math.sin(a)*800]};
- const c=j<1?hor:top.map((v,k)=>hor[k]+(v-hor[k])*Math.min(1,j/4));sg.quad(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),c)}}
-const sky=mesh(sg);
-const FOGC=[.78,.86,.92];
+  // ---------- Build Terrain, Outer Land, Water & Sky ----------
+  const tg = new Geo();
+  {
+    const nrm = (i, j) => {
+      const dx = hg(i + 1, j) - hg(i - 1, j);
+      const dz = hg(i, j + 1) - hg(i, j - 1);
+      const l = Math.hypot(dx, 2 * cell, dz) || 1;
+      return [-dx / l, (2 * cell) / l, -dz / l];
+    };
+    const P = (i, j) => [ox + i * cell, hg(i, j), oz + j * cell];
+    const UV = (i, j) => [(i * cell) / WM, (j * cell) / HM];
+    for (let j = 0; j < GH - 1; j++) {
+      for (let i = 0; i < GW - 1; i++) {
+        tg.tri(P(i, j), P(i, j + 1), P(i + 1, j + 1), [1, 1, 1], [nrm(i, j), nrm(i, j + 1), nrm(i + 1, j + 1)], [UV(i, j), UV(i, j + 1), UV(i + 1, j + 1)]);
+        tg.tri(P(i, j), P(i + 1, j + 1), P(i + 1, j), [1, 1, 1], [nrm(i, j), nrm(i + 1, j + 1), nrm(i + 1, j)], [UV(i, j), UV(i + 1, j + 1), UV(i + 1, j)]);
+      }
+    }
+  }
+  const terrainMesh = ENG.mesh(tg);
 
-// static stuff: buildings, roads, jetty, logs
-const st=new Geo();const BLD=[];
-Wd.bld.forEach(b=>{const[x,z]=b.p,c=Math.cos(b.r),s=Math.sin(b.r);
- const hs=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>hAt(x+c*u*b.w/2-s*v*b.d/2,z+s*u*b.w/2+c*v*b.d/2));
- const y0=Math.min(...hs),y1=Math.max(...hs);const ry=-b.r;const B=M4.ch(M4.T(x,y1,z),M4.RY(ry));
- st.box(M4.mul(B,M4.T(0,-(y1-y0+.6)/2+.15,0)),b.w+.2,y1-y0+.9,b.d+.2,[.45,.44,.42]);
- st.box(M4.mul(B,M4.T(0,.3+b.h/2,0)),b.w,b.h,b.d,b.wall);
- const tr=b.wall[0]>.85&&b.wall[1]>.85?[.35,.25,.2]:[.95,.94,.9];
- for(const[u,v]of[[-1,-1],[1,-1],[1,1],[-1,1]])st.box(M4.mul(B,M4.T(u*(b.w/2),.3+b.h/2,v*(b.d/2))),.22,b.h,.22,tr);
- st.roof(M4.mul(B,M4.T(0,.3+b.h,0)),b.w+.8,b.d+.8,Math.max(1.6,b.d*.42),b.roof);
- if(b.w>5){const nw=Math.max(1,Math.floor(b.w/3.2));for(let k=0;k<nw;k++){const u=(k+.5)/nw*b.w-b.w/2;
-  for(const sd of[-1,1]){if(sd===1&&k===Math.floor(nw/2)&&b.w>7){st.box(M4.mul(B,M4.T(u,.3+1.05,sd*b.d/2)),1.0,2.1,.12,[.3,.2,.14]);continue}
-   st.box(M4.mul(B,M4.T(u,.3+b.h*.55,sd*b.d/2)),1.15,1.25,.1,tr);st.box(M4.mul(B,M4.T(u,.3+b.h*.55,sd*(b.d/2+.03))),.85,.95,.1,[.16,.2,.24])}}
-  st.box(M4.mul(B,M4.T(b.w*.25,.3+b.h+b.d*.3,0)),.6,1.6,.6,[.5,.2,.15])}
- BLD.push({x,z,c,s,hw:b.w/2+.7,hd:b.d/2+.7})});
-const ROADS=Wd.roads;
-ROADS.forEach(r=>{const col=r.n==='main'?[.34,.34,.35]:[.56,.52,.45];const pts=[];
- for(let k=0;k<r.p.length-1;k++){const[a,b]=[r.p[k],r.p[k+1]];const L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/2));
-  for(let t=0;t<n;t++)pts.push([a[0]+(b[0]-a[0])*t/n,a[1]+(b[1]-a[1])*t/n])}pts.push(r.p[r.p.length-1]);
- let prev=null;for(let k=0;k<pts.length;k++){const a=pts[Math.max(0,k-1)],b=pts[Math.min(pts.length-1,k+1)];let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(dx,dz)||1;
-  const nx=-dz/l*r.w/2,nz=dx/l*r.w/2,p=pts[k];const y=Math.max(hAt(p[0]+nx,p[1]+nz),hAt(p[0]-nx,p[1]-nz),hAt(p[0],p[1]))+.07;
-  const L=[p[0]+nx,y,p[1]+nz],R=[p[0]-nx,y,p[1]-nz];
-  if(prev){st.tri(prev[0],prev[1],R,col,[[0,1,0]]);st.tri(prev[0],R,L,col,[[0,1,0]])}prev=[L,R]}});
-{const jx=-72,jz=29;const B=M4.ch(M4.T(jx,.45,jz),M4.RY(Math.PI/2));for(let k=0;k<14;k++)st.box(M4.mul(B,M4.T(0,0,-k*.9)),2.2,.12,.8,k%2?[.55,.42,.3]:[.5,.38,.27]);
- for(let k=0;k<5;k++)for(const sd of[-1,1])st.box(M4.mul(B,M4.T(sd*1.0,-.9,-k*3)),.2,2,.2,[.3,.24,.2]);
- st.box(M4.ch(M4.T(jx-14,.15,jz+2.5),M4.RY(.4)),1.5,.5,4,[.85,.85,.82]);}
-for(let k=0;k<4;k++){const x=1+k*9,z=267.5+k*.4,y=hAt(x,z);for(let r=0;r<3;r++)for(let q=0;q<4-r;q++)st.cyl(M4.ch(M4.T(x,y+.25+r*.42,z-1.2+q*.48+r*.24),M4.RX(Math.PI/2),M4.RZ(Math.PI/2),M4.T(0,-2.5,0)),.22,.22,5,6,[.62,.48,.32])}
-// mailbox at home
-{const y=hAt(1.5,6);st.box(M4.T(1.5,y+.6,6),.1,1.2,.1,[.3,.25,.2]);st.box(M4.T(1.5,y+1.3,6),.35,.3,.55,[.95,.85,.2])}
-const stat=mesh(st);
+  // Outer continuous rolling Småland forest land apron beyond playable dry borders (leaving NW Lake Bolmen open!)
+  const og = new Geo();
+  const OL = [0.16, 0.25, 0.14];
+  {
+    const x0 = ox, x1 = ox + (GW - 1) * cell, z0 = oz, z1 = oz + (GH - 1) * cell;
+    const F = 750;
+    const edgeH = (x, z) => {
+      const base = Math.max(0.8, hAt(Math.max(x0, Math.min(x1, x)), Math.max(z0, Math.min(z1, z))));
+      const d = Math.max(0, x0 - x, x - x1, z0 - z, z - z1);
+      return base + Math.min(9, d * 0.025) + Math.sin(x * 0.015) * Math.cos(z * 0.014) * 1.4;
+    };
+    const addStrip = (ax, bx, az, bz, nx, nz) => {
+      for (let j = 0; j < nz; j++) {
+        for (let i = 0; i < nx; i++) {
+          const xa = ax + (bx - ax) * (i / nx), xb = ax + (bx - ax) * ((i + 1) / nx);
+          const za = az + (bz - az) * (j / nz), zb = az + (bz - az) * ((j + 1) / nz);
+          og.quad([xa, edgeH(xa, zb), zb], [xb, edgeH(xb, zb), zb], [xb, edgeH(xb, za), za], [xa, edgeH(xa, za), za], OL);
+        }
+      }
+    };
+    addStrip(x1, x1 + F, z0 - F, z1 + F, 6, 12);          // East forest
+    addStrip(x0 - F, x1, z1, z1 + F, 8, 6);              // South forest
+    addStrip(-35, x1, z0 - F, z0, 6, 6);                 // North-east forest
+    addStrip(x0 - F, x0, oz + 235, z1 + F, 6, 8);        // South-west forest (below Lake Bolmen bay)
+  }
+  const outerMesh = ENG.mesh(og);
 
-// trees (instanced, chunked)
-const trunkC=[.35,.25,.18];
-const spr=new Geo();spr.cyl(M4.id(),.28,.2,2.2,5,trunkC);[[2.4,5.2,1.4],[1.9,4.4,4.2],[1.3,3.8,6.9],[.7,2.6,9.4]].forEach(([r,h,y])=>spr.cyl(M4.T(0,y,0),r,0,h,7,[.12,.26,.15]));
-const dec=new Geo();dec.cyl(M4.id(),.2,.15,4.2,5,[.78,.76,.72]);dec.sph(M4.T(0,5.6,0),2.4,7,5,[.25,.44,.16]);dec.sph(M4.T(.9,4.6,.5),1.7,6,4,[.28,.47,.17]);dec.sph(M4.T(-.8,6.6,-.4),1.6,6,4,[.22,.4,.15]);
-const TREES=Wd.trees.slice();
-for(let k=0;k<2500;k++){const x=ox-90+rnd()*(WM+180),z=oz-90+rnd()*(HM+180);
- if(x>ox&&x<ox+WM&&z>oz&&z<oz+HM)continue;if(hAt(x,z)<.3)continue;TREES.push([x,z,rnd()<.65?1:0,.8+rnd()*.5])}
-const CH=40;function buildInst(type,geo){const ms=mesh(geo);const chunks=new Map();
- TREES.forEach(t=>{if(t[2]!==type)return;const k=Math.floor(t[0]/CH)+','+Math.floor(t[1]/CH);if(!chunks.has(k))chunks.set(k,[]);chunks.get(k).push(t)});
- const data=[],list=[];let off=0;for(const[k,a]of chunks){let cx=0,cz=0;a.forEach(t=>{cx+=t[0];cz+=t[1];const v=.85+rnd()*.3,g=.9+rnd()*.25;data.push(t[0],hAt(t[0],t[1])-.15,t[1],t[3],v,v*g,v);});
-  list.push({cx:cx/a.length,cz:cz/a.length,off,n:a.length});off+=a.length}
- const ib=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
- gl.bindVertexArray(ms.vao);gl.enableVertexAttribArray(4);gl.enableVertexAttribArray(5);gl.vertexAttribDivisor(4,1);gl.vertexAttribDivisor(5,1);gl.bindVertexArray(null);
- return{ms,ib,list}}
-const TS=[buildInst(1,spr),buildInst(0,dec)];
-// tree collision hash
-const TH=new Map();Wd.trees.forEach(t=>{const k=Math.floor(t[0]/6)+','+Math.floor(t[1]/6);if(!TH.has(k))TH.set(k,[]);TH.get(k).push(t)});
+  // Huge Lake Bolmen water plane
+  const wg = new Geo();
+  wg.quad([-1600, 0, 1600], [1600, 0, 1600], [1600, 0, -1600], [-1600, 0, -1600], [1, 1, 1]);
+  const waterMesh = ENG.mesh(wg);
 
-// apples & pin
-const ag=new Geo();ag.sph(M4.id(),.38,8,6,[.85,.1,.08]);ag.cyl(M4.T(0,.3,0),.03,.03,.25,4,[.3,.2,.1]);ag.box(M4.ch(M4.T(.12,.5,0),M4.RZ(-.6)),.25,.04,.14,[.2,.6,.15]);
-const apple=mesh(ag);const APPLES=Wd.apples.map(([x,z])=>({x,z,got:false}));
-const bush=new Geo();bush.sph(M4.T(0,.35,0),.9,7,4,[.2,.4,.14]);const bushM=mesh(bush);
-const pg=new Geo();pg.cyl(M4.ch(M4.T(0,0,0)),0,1.1,2.6,10,[.86,.2,.17]);pg.sph(M4.T(0,3.1,0),1.25,10,7,[.86,.2,.17]);pg.sph(M4.ch(M4.T(0,3.15,0)),.5,8,5,[.55,.08,.06]);const pin=mesh(pg);
-const qg=new Geo();qg.quad([-1,0,1],[1,0,1],[1,0,-1],[-1,0,-1],[0,0,0]);qg.d=[];
-[[-1,-1,0,0],[1,-1,1,0],[1,1,1,1],[-1,-1,0,0],[1,1,1,1],[-1,1,0,1]].forEach(([x,z,u,v])=>qg.d.push(x,0,z,0,1,0,0,0,0,u,v));const blob=mesh(qg);
+  // Sky Dome (mode 3 renders gradient + sun + clouds from ray dir)
+  const sg = new Geo();
+  {
+    const R = 950;
+    for (let j = 0; j < 10; j++) {
+      for (let i = 0; i < 20; i++) {
+        const p = (ii, jj) => {
+          const t = (jj / 10) * (Math.PI * 0.54) - 0.08;
+          const a = (ii / 20) * Math.PI * 2;
+          return [Math.cos(t) * Math.cos(a) * R, Math.sin(t) * R, Math.cos(t) * Math.sin(a) * R];
+        };
+        sg.quad(p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1), [1, 1, 1]);
+      }
+    }
+  }
+  const skyMesh = ENG.mesh(sg);
 
-// ---------- elk ----------
-const BR=[.25,.17,.11],DK=[.17,.12,.08],LG=[.6,.55,.47],AN=[.86,.78,.6];
-const eb=new Geo();eb.box(M4.T(0,1.6,0),.95,.95,2.2,BR);eb.box(M4.T(0,2.02,.55),.78,.5,1.0,DK);eb.box(M4.ch(M4.T(0,1.55,-1.0),M4.RX(.2)),.85,.8,.5,BR);
-eb.box(M4.ch(M4.T(0,2.0,1.25),M4.RX(-.75)),.5,.62,1.0,DK);eb.box(M4.ch(M4.T(0,1.72,-1.27),M4.RX(.5)),.14,.3,.12,DK);
-const body=mesh(eb);
-const eh=new Geo();eh.box(M4.ch(M4.T(0,0,.45),M4.RX(.15)),.4,.46,.95,BR);eh.box(M4.T(0,-.12,.95),.44,.42,.38,DK);eh.box(M4.T(0,-.42,.15),.1,.5,.18,DK);
-for(const s of[-1,1]){eh.box(M4.ch(M4.T(s*.28,.22,.05),M4.RZ(s*-.6)),.1,.38,.08,BR);eh.box(M4.T(s*.17,.05,.68),.06,.06,.06,[.05,.05,.05]);
- const A=M4.ch(M4.T(s*.22,.28,.1),M4.RZ(s*-1.05),M4.RX(-.25));eh.box(M4.mul(A,M4.T(0,.25,0)),.12,.5,.12,AN);
- eh.box(M4.ch(A,M4.T(0,.72,-.05),M4.RX(.2)),.08,.75,.6,AN);for(let k=0;k<4;k++)eh.box(M4.ch(A,M4.T(0,1.05+(k%2)*.05,-.28+k*.2),M4.RX(-.3+k*.2)),.06,.32,.06,AN);}
-const head=mesh(eh);
-const lu=new Geo();lu.box(M4.T(0,-.36,0),.24,.8,.3,BR);const legU=mesh(lu);
-const ll=new Geo();ll.box(M4.T(0,-.38,0),.13,.8,.15,LG);ll.box(M4.T(0,-.8,.03),.16,.12,.22,[.12,.1,.09]);const legL=mesh(ll);
-const elk={x:-5,z:9.5,y:hAt(-5,9.5),gy:hAt(-5,9.5),h:Math.PI*.55,vy:0,sp:0,ph:0,idle:0,swim:false};
+  // ---------- Build All 3D Models ----------
+  const models = MODELS.buildAll(ENG, Wd, hAt);
+  const BLD = models.buildingColliders || [];
+  const jettyBox = models.jettyBox || { x0: -86.5, x1: -71.0, z0: 27.5, z1: 30.5, deckY: 0.52 };
+  const logColliders = models.logColliders || [];
 
-// ---------- input ----------
-const K={};addEventListener('keydown',e=>{K[e.code]=1;if(e.code==='Space')jump()});addEventListener('keyup',e=>K[e.code]=0);
-let joy=null,jx=0,jz=0,drag=null,camYaw=elk.h+Math.PI,camPitch=.32,camDist=10,lastDrag=0;
-const jb=document.getElementById('joy'),jk=document.getElementById('knob');
-function jump(){if(elk.y<=elk.gy+.05&&!elk.swim)elk.vy=6.2}
-cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);
- if(e.clientX<innerWidth*.45&&!joy){joy={id:e.pointerId,x:e.clientX,y:e.clientY};jb.style.display='block';jb.style.left=e.clientX+'px';jb.style.top=e.clientY+'px';jk.style.transform='translate(-50%,-50%)'}
- else if(!drag)drag={id:e.pointerId,x:e.clientX,y:e.clientY}});
-cv.addEventListener('pointermove',e=>{if(joy&&e.pointerId===joy.id){let dx=e.clientX-joy.x,dy=e.clientY-joy.y;const l=Math.hypot(dx,dy),m=55;if(l>m){dx*=m/l;dy*=m/l}
-  jx=dx/m;jz=-dy/m;jk.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`}
- else if(drag&&e.pointerId===drag.id){camYaw-=(e.clientX-drag.x)*.008;camPitch=Math.max(.05,Math.min(1.2,camPitch+(e.clientY-drag.y)*.005));drag.x=e.clientX;drag.y=e.clientY;lastDrag=performance.now()}});
-const up=e=>{if(joy&&e.pointerId===joy.id){joy=null;jx=jz=0;jb.style.display='none'}if(drag&&e.pointerId===drag.id)drag=null};
-cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-cv.addEventListener('wheel',e=>{camDist=Math.max(4,Math.min(30,camDist*(1+e.deltaY*.001)));e.preventDefault()},{passive:false});
-document.getElementById('jump').addEventListener('pointerdown',e=>{e.stopPropagation();jump()});
-document.getElementById('zoom').addEventListener('pointerdown',e=>{e.stopPropagation();camDist=camDist>12?7:camDist>8?16:10});
+  // ---------- Instanced Forest (3 species + outer border forest, NO vanishing!) ----------
+  const allTrees = Wd.trees.slice();
+  // Add 1,900 outer horizon trees on land aprons so the forest feels endless
+  for (let k = 0; k < 1900; k++) {
+    const x = ox - 110 + rnd() * (WM + 220);
+    const z = oz - 110 + rnd() * (HM + 220);
+    if (x > ox && x < ox + WM && z > oz && z < oz + HM) continue;
+    // Leave Lake Bolmen northwest open water clear!
+    if (x < ox + 4 && z < oz + 238) continue;
+    if (z < oz + 4 && x < -32) continue;
+    const hy = hAt(x, z);
+    if (hy < 0.4) continue;
+    const r = rnd();
+    const sp = r < 0.58 ? 1 : (r < 0.84 ? 2 : 0);
+    allTrees.push([x, z, sp, 0.85 + rnd() * 0.55]);
+  }
 
-// ---------- minimap ----------
-const mm=document.getElementById('mm'),mx=mm.getContext('2d');const gi=new Image();let mmBig=false;
-mm.addEventListener('pointerdown',e=>{e.stopPropagation();mmBig=!mmBig;mm.classList.toggle('big',mmBig)});
-// ---------- game ----------
-let got=0,won=false;const cnt=document.getElementById('cnt'),msg=document.getElementById('msg');
-function say(t,ms=2600){msg.textContent=t;msg.classList.add('on');clearTimeout(say.t);say.t=setTimeout(()=>msg.classList.remove('on'),ms)}
-function move(dt){let ix=jx,iz=jz;if(K.KeyW||K.ArrowUp)iz=1;if(K.KeyS||K.ArrowDown)iz=-1;if(K.KeyA||K.ArrowLeft)ix=-1;if(K.KeyD||K.ArrowRight)ix=1;
- let mag=Math.min(1,Math.hypot(ix,iz));if((K.ShiftLeft||K.ShiftRight)&&mag>0)mag=1;else if(mag>0&&!joy)mag=.55;
- const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),rx=Math.cos(camYaw),rz=-Math.sin(camYaw);
- let mvx=fx*iz+rx*ix,mvz=fz*iz+rz*ix;const ml=Math.hypot(mvx,mvz);
- elk.gy=hAt(elk.x,elk.z);const depth=-elk.gy;elk.swim=depth>1.35;
- let target=mag<.08?0:mag<.6?mag/.6*4.5:4.5+(mag-.6)/.4*9.5;
- if(elk.swim)target*=.35;else if(depth>0)target*=1-depth*.35;
- elk.sp+=(target-elk.sp)*Math.min(1,dt*3);
- if(ml>.01){const want=Math.atan2(mvx,mvz);let d=want-elk.h;d=Math.atan2(Math.sin(d),Math.cos(d));elk.h+=d*Math.min(1,dt*(elk.sp>6?4:7))}
- let nx=elk.x+Math.sin(elk.h)*elk.sp*dt,nz=elk.z+Math.cos(elk.h)*elk.sp*dt;
- for(const b of BLD){const dx=nx-b.x,dz=nz-b.z,u=dx*b.c+dz*b.s,v=-dx*b.s+dz*b.c;if(Math.abs(u)<b.hw&&Math.abs(v)<b.hd){
-   const pu=b.hw-Math.abs(u),pv=b.hd-Math.abs(v);let U=u,V=v;if(pu<pv)U=Math.sign(u)*b.hw;else V=Math.sign(v)*b.hd;nx=b.x+U*b.c-V*b.s;nz=b.z+U*b.s+V*b.c}}
- const kx=Math.floor(nx/6),kz=Math.floor(nz/6);for(let a=-1;a<=1;a++)for(let c=-1;c<=1;c++){const L=TH.get((kx+a)+','+(kz+c));if(!L)continue;
-  for(const t of L){const dx=nx-t[0],dz=nz-t[1],r=.55+.3*t[3],d=Math.hypot(dx,dz);if(d<r&&d>.001){nx=t[0]+dx/d*r;nz=t[1]+dz/d*r}}}
- nx=Math.max(ox+2,Math.min(ox+WM-3,nx));nz=Math.max(oz+2,Math.min(oz+HM-3,nz));
- if(Math.hypot(nx-elk.x,nz-elk.z)<elk.sp*dt*.3)elk.sp*=.9;
- elk.x=nx;elk.z=nz;elk.gy=hAt(nx,nz);const base=elk.swim?-1.35:elk.gy;
- elk.vy-=16*dt;elk.y+=elk.vy*dt;if(elk.y<=base){elk.y=base;elk.vy=0}
- elk.ph+=dt*(elk.sp<5?elk.sp*2.1:6+elk.sp*.75);elk.idle=elk.sp<.3?elk.idle+dt:0;
- if(ml>.01&&!drag&&performance.now()-lastDrag>1500&&elk.sp>1){let d=elk.h+Math.PI-camYaw;d=Math.atan2(Math.sin(d),Math.cos(d));camYaw+=d*Math.min(1,dt*1.4)}
- for(const a of APPLES)if(!a.got&&Math.hypot(a.x-elk.x,a.z-elk.z)<2.4){a.got=true;got++;cnt.textContent=got;
-  if(got===APPLES.length){won=true;say('All apples eaten! The elk of Bolmsö is very full.',6000)}else say(['Mums!','Crunch!','Delicious apple','Another one!'][got%4]+'  '+got+' / '+APPLES.length,1400)}}
-function drawElk(){const gallop=elk.sp>6,a=Math.min(1,elk.sp/4);const bob=gallop?Math.abs(Math.sin(elk.ph))*.12:Math.sin(elk.ph*2)*.03*a;
- const pitch=gallop?Math.sin(elk.ph)*.05:0;const E=M4.ch(M4.T(elk.x,elk.y+bob,elk.z),M4.RY(elk.h),M4.RX(pitch));
- draw(body,E);const graze=Math.min(1,Math.max(0,elk.idle-3)*.6);const hp=-.15+graze*1.15+Math.sin(elk.ph*2)*.05*a+Math.sin(performance.now()*.002)*.03;
- draw(head,M4.ch(E,M4.T(0,2.35,1.62),M4.RX(hp)));
- const L=[[.3,1.45,.82,0],[-.3,1.45,.82,Math.PI],[.3,1.45,-.82,gallop?.6:Math.PI],[-.3,1.45,-.82,gallop?.6+Math.PI*.3:0]];
- const amp=elk.swim?.7:gallop?.75:.42*a;
- for(const[x,y,z,o]of L){const p=elk.ph+o;const u=Math.sin(p)*amp;const k=Math.max(0,-Math.cos(p))*amp*1.3*(z>0?-1:1);
-  const H=M4.ch(E,M4.T(x,y,z),M4.RX(-u));draw(legU,H);draw(legL,M4.ch(H,M4.T(0,-.72,0),M4.RX(k)))}}
-let t0=performance.now(),T=0,fpsA=60;
-function frame(now){const dt=Math.min(.05,(now-t0)/1000);t0=now;T+=dt;fpsA=fpsA*.95+.05/dt;
- if(started)move(dt);
- const dpr=Math.min(devicePixelRatio||1,fpsA<35?1:1.5),w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
- gl.viewport(0,0,w,h);gl.clearColor(...FOGC,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.disable(gl.BLEND);
- const tgt=[elk.x,elk.y+2.2,elk.z];let eye=[tgt[0]+Math.sin(camYaw)*Math.cos(camPitch)*camDist,tgt[1]+Math.sin(camPitch)*camDist,tgt[2]+Math.cos(camYaw)*Math.cos(camPitch)*camDist];
- eye[1]=Math.max(eye[1],Math.max(hAt(eye[0],eye[2]),0)+.8);
- const VP=M4.mul(M4.persp(1.05,w/h,.3,1200),M4.look(eye,tgt,[0,1,0]));
- gl.uniformMatrix4fv(U.uVP,false,VP);gl.uniform3fv(U.uCam,eye);gl.uniform3fv(U.uFC,FOGC);gl.uniform2f(U.uF,90,250);gl.uniform1f(U.uT,T);gl.uniform1f(U.uSw,0);
- gl.uniform3fv(U.uL,[.45,.75,.35].map(v=>v/Math.hypot(.45,.75,.35)));
- gl.depthMask(false);gl.disable(gl.CULL_FACE);draw(sky,M4.T(eye[0],0,eye[2]),3);gl.depthMask(true);
- draw(terrain,I,1);draw(outer,I,0);draw(stat,I,0);
- gl.uniform3fv(U.uEl,tgt);gl.uniform1f(U.uSw,1);const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw);
- for(const ts of TS){gl.bindVertexArray(ts.ms.vao);gl.uniformMatrix4fv(U.uM,false,I);gl.uniform1i(U.uMd,0);gl.uniform1f(U.uA,1);gl.bindBuffer(gl.ARRAY_BUFFER,ts.ib);
-  for(const c of ts.list){const dx=c.cx-eye[0],dz=c.cz-eye[2],d=Math.hypot(dx,dz);if(d>260||(d>45&&(dx*fx+dz*fz)/d<.3))continue;
-   gl.vertexAttribPointer(4,4,gl.FLOAT,false,28,c.off*28);gl.vertexAttribPointer(5,3,gl.FLOAT,false,28,c.off*28+16);gl.drawArraysInstanced(gl.TRIANGLES,0,ts.ms.n,c.n)}}
- gl.bindVertexArray(null);gl.uniform1f(U.uSw,0);
- drawElk();
- for(const a of APPLES){if(a.got)continue;const y=hAt(a.x,a.z);draw(bushM,M4.T(a.x,y,a.z));draw(apple,M4.ch(M4.T(a.x,y+1.6+Math.sin(T*2+a.x)*.2,a.z),M4.RY(T*1.5)))}
- const py=hAt(0,0)+16+Math.sin(T*1.5)*.6;draw(pin,M4.ch(M4.T(-1,py,-1),M4.RY(T)));
- gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
- if(!elk.swim)draw(blob,M4.ch(M4.T(elk.x,elk.gy+.12,elk.z),M4.RY(elk.h),M4.S(1.1,1,2)),4,.45);
- draw(water,I,2);gl.depthMask(true);
- drawMap();requestAnimationFrame(frame)}
-function drawMap(){const W=mm.width,H=mm.height;if(!gi.complete)return;mx.drawImage(gi,0,0,W,H);
- const P=(x,z)=>[(x-ox)/WM*W,(z-oz)/HM*H];mx.fillStyle='#ffd23a';mx.strokeStyle='#5a1a00';mx.lineWidth=1;
- for(const a of APPLES)if(!a.got){const[x,y]=P(a.x,a.z);mx.beginPath();mx.arc(x,y,mmBig?4:2.6,0,7);mx.fill();mx.stroke()}
- const[hx,hy]=P(0,0);mx.fillStyle='#e0332a';mx.beginPath();mx.arc(hx,hy,mmBig?5:3.5,0,7);mx.fill();
- const[ex,ey]=P(elk.x,elk.z);mx.save();mx.translate(ex,ey);mx.rotate(-elk.h+Math.PI);mx.fillStyle='#fff';mx.strokeStyle='#000';mx.lineWidth=1.5;
- const s=mmBig?9:6;mx.beginPath();mx.moveTo(0,-s);mx.lineTo(s*.7,s*.7);mx.lineTo(0,s*.35);mx.lineTo(-s*.7,s*.7);mx.closePath();mx.stroke();mx.fill();mx.restore()}
-// texture
-let started=false;const tex=gl.createTexture();
-gi.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,gi);gl.generateMipmap(gl.TEXTURE_2D);
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
- const ae=gl.getExtension('EXT_texture_filter_anisotropic');if(ae)gl.texParameterf(gl.TEXTURE_2D,ae.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(ae.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
- gl.uniform1i(U.uTx,0);document.getElementById('go').disabled=false;document.getElementById('go').textContent='Start running'};
-gi.src=GROUND_IMG;
-document.getElementById('tot').textContent=APPLES.length;
-document.getElementById('go').addEventListener('click',()=>{started=true;document.getElementById('intro').style.display='none';
- try{const r=document.documentElement;if(matchMedia('(pointer:coarse)').matches&&r.requestFullscreen)r.requestFullscreen().catch(()=>{})}catch(e){}
- say('Find the 25 apples hidden around Bollstad',3000)});
-window.__elk=elk;window.__start=()=>{started=true;document.getElementById('intro').style.display='none'};window.__cam=v=>{camYaw=v.yaw??camYaw;camPitch=v.pitch??camPitch;camDist=v.dist??camDist};
-requestAnimationFrame(frame);
-}
+  function makeTreeInst(speciesId, geo) {
+    const inst = [];
+    for (let i = 0; i < allTrees.length; i++) {
+      const t = allTrees[i];
+      if (t[2] !== speciesId) continue;
+      const v = 0.86 + rnd() * 0.28;
+      const g = 0.92 + rnd() * 0.18;
+      const rot = rnd() * Math.PI * 2;
+      inst.push([t[0], hAt(t[0], t[1]) - 0.12, t[1], t[3], v, v * g, v, rot]);
+    }
+    return ENG.buildInstanced(geo, inst, 45);
+  }
+  const treeBatches = [
+    makeTreeInst(1, models.trees.spruce),
+    makeTreeInst(0, models.trees.birch),
+    makeTreeInst(2, models.trees.pine),
+  ];
+
+  // Spatial hash for playable tree trunks (collision & camera spring-arm)
+  const TH = new Map();
+  for (let i = 0; i < Wd.trees.length; i++) {
+    const t = Wd.trees[i];
+    const k = Math.floor(t[0] / 6) + ',' + Math.floor(t[1] / 6);
+    if (!TH.has(k)) TH.set(k, []);
+    TH.get(k).push(t);
+  }
+
+  function collideTrees(nx, nz, extraR = 0.55) {
+    const kx = Math.floor(nx / 6), kz = Math.floor(nz / 6);
+    for (let a = -1; a <= 1; a++) {
+      for (let c = -1; c <= 1; c++) {
+        const L = TH.get((kx + a) + ',' + (kz + c));
+        if (!L) continue;
+        for (let i = 0; i < L.length; i++) {
+          const t = L[i];
+          const dx = nx - t[0], dz = nz - t[1];
+          const r = extraR + 0.26 * t[3];
+          const d = Math.hypot(dx, dz);
+          if (d < r && d > 0.001) {
+            nx = t[0] + (dx / d) * r;
+            nz = t[1] + (dz / d) * r;
+          }
+        }
+      }
+    }
+    return [nx, nz];
+  }
+
+  // ---------- Instanced Classified Foliage ----------
+  const fol = Wd.foliage || {};
+  function makeFolInst(arr, geo, chunkSize, colorFn) {
+    const inst = [];
+    if (!arr || !geo) return null;
+    for (let i = 0; i < arr.length; i++) {
+      const f = arr[i];
+      const x = f[0], z = f[1], s = f[2] || 1;
+      const y = hAt(x, z);
+      const col = colorFn ? colorFn(f) : [0.9 + rnd() * 0.2, 0.92 + rnd() * 0.16, 0.88 + rnd() * 0.2];
+      inst.push([x, y - 0.04, z, s, col[0], col[1], col[2], rnd() * Math.PI * 2]);
+    }
+    return ENG.buildInstanced(geo, inst, chunkSize);
+  }
+  const FLOWER_COLS = [
+    [1.05, 0.95, 0.45], // Buttercup gold
+    [1.05, 1.05, 1.02], // Oxeye daisy white
+    [0.85, 0.65, 1.08], // Lupine violet
+    [1.05, 0.72, 0.82], // Clover pink
+  ];
+  const folBatches = [
+    { batch: makeFolInst(fol.grass, models.foliage.grass, 32), dist: 78, sway: 0.55 },
+    { batch: makeFolInst(fol.flowers, models.foliage.flower, 32, f => FLOWER_COLS[(f[3] || 0) % 4]), dist: 72, sway: 0.45 },
+    { batch: makeFolInst(fol.ferns, models.foliage.fern, 36), dist: 82, sway: 0.28 },
+    { batch: makeFolInst(fol.bushes, models.foliage.bush, 36), dist: 92, sway: 0.16 },
+    { batch: makeFolInst(fol.rocks, models.foliage.rock, 44, () => { const v = 0.85 + rnd() * 0.3; return [v, v, v]; }), dist: 145, sway: 0 },
+    { batch: makeFolInst(fol.reeds, models.foliage.reed, 36), dist: 108, sway: 0.55 },
+  ];
+
+  // Boulder colliders for larger rocks
+  const rockHash = new Map();
+  if (fol.rocks) {
+    for (let i = 0; i < fol.rocks.length; i++) {
+      const r = fol.rocks[i];
+      if (r[2] < 1.15) continue;
+      const k = Math.floor(r[0] / 8) + ',' + Math.floor(r[1] / 8);
+      if (!rockHash.has(k)) rockHash.set(k, []);
+      rockHash.get(k).push(r);
+    }
+  }
+
+  // Border dry-stone walls & road barriers & floating buoys
+  const borderWallBatch = (Wd.borderWalls && models.border && models.border.stoneWall)
+    ? null // models.border.stoneWall is already a mesh, draw nearby or batch
+    : null;
+  const BARRIERS = Wd.barriers || [];
+  const BUOYS = Wd.buoys || [];
+  const BORDER_WALLS = Wd.borderWalls || [];
+
+  // Road & trail segment lookup for surface detection & speed bonus
+  const allPaths = [];
+  for (const r of (Wd.roads || [])) {
+    for (let k = 0; k < r.p.length - 1; k++) {
+      allPaths.push([r.p[k][0], r.p[k][1], r.p[k + 1][0], r.p[k + 1][1], r.w * 0.55, r.n === 'main' ? 'asphalt' : 'gravel']);
+    }
+  }
+  for (const tr of (Wd.trails || [])) {
+    for (let k = 0; k < tr.p.length - 1; k++) {
+      allPaths.push([tr.p[k][0], tr.p[k][1], tr.p[k + 1][0], tr.p[k + 1][1], tr.w * 0.65, 'gravel']);
+    }
+  }
+  function surfaceAt(x, z) {
+    if (x >= jettyBox.x0 && x <= jettyBox.x1 && z >= jettyBox.z0 && z <= jettyBox.z1) return 'wood';
+    const h = hAt(x, z);
+    if (h < 0.08) return 'water';
+    for (let i = 0; i < allPaths.length; i++) {
+      const p = allPaths[i];
+      const dx = p[2] - p[0], dz = p[3] - p[1];
+      const l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / l2));
+      const d = Math.hypot(x - (p[0] + t * dx), z - (p[1] + t * dz));
+      if (d < p[4]) return p[5];
+    }
+    return 'grass';
+  }
+
+  // ---------- Apples ----------
+  const APPLES = (Wd.apples || []).map(a => ({ x: a[0], z: a[1], yard: !!a[2], got: false }));
+  document.getElementById('tot').textContent = APPLES.length;
+
+  // ---------- UI Elements ----------
+  const cntEl = document.getElementById('cnt');
+  const chaosPill = document.getElementById('chaos-pill');
+  const chaosVal = document.getElementById('chaos-val');
+  const hpBar = document.getElementById('hp-bar');
+  const stamBar = document.getElementById('stam-bar');
+  const starsBox = document.getElementById('stars');
+  const starEls = Array.from(starsBox.querySelectorAll('.st'));
+  const msgEl = document.getElementById('msg');
+  const arrestBox = document.getElementById('arrest-box');
+  const arrestFill = document.getElementById('arrest-fill');
+  const wolfWarn = document.getElementById('wolf-warn');
+  const vignette = document.getElementById('vignette');
+  const sirenEdge = document.getElementById('siren-edge');
+  const reticle = document.getElementById('reticle');
+  const introOv = document.getElementById('intro');
+  const pauseOv = document.getElementById('pause');
+  const endOv = document.getElementById('end');
+  const endCard = document.getElementById('end-card');
+  const mm = document.getElementById('mm');
+  const mx = mm.getContext('2d');
+  const isTouch = matchMedia('(pointer:coarse)').matches;
+
+  let msgTimer = 0;
+  function say(text, ms = 2500) {
+    msgEl.textContent = text;
+    msgEl.classList.add('on');
+    clearTimeout(msgTimer);
+    msgTimer = setTimeout(() => msgEl.classList.remove('on'), ms);
+  }
+
+  function updateStarsUI(stars, evading) {
+    for (let i = 0; i < 5; i++) starEls[i].classList.toggle('on', i < stars);
+    starsBox.classList.toggle('chase', stars > 0 && !evading);
+    starsBox.classList.toggle('evading', stars > 0 && evading);
+    sirenEdge.classList.toggle('on', stars > 0 && !evading);
+  }
+
+  // ---------- Game State & Elk ----------
+  let started = false, paused = false, ended = false;
+  let got = 0;
+  let mouseSens = 1.0;
+  let isLocked = false;
+  let mmBig = false;
+  let borderWarnCd = 0;
+  let vignetteT = 0;
+
+  const elk = {
+    x: -5, z: 9.5,
+    y: hAt(-5, 9.5), gy: hAt(-5, 9.5),
+    h: Math.PI * 0.55,
+    vy: 0, sp: 0, ph: 0, idle: 0,
+    swim: false,
+    hp: 100, stam: 100,
+    ramT: 0, ramCd: 0, bellowCd: 0,
+    stepAccum: 0,
+    wasAirborne: false,
+    tranqSlow: 1,
+  };
+
+  let camYaw = elk.h + Math.PI, camPitch = 0.28, camDist = 10.5, actualCamDist = 10.5;
+  let lastManualLook = 0;
+
+  // ---------- Initialize Police & Wolves ----------
+  function showEndScreen(kind, title, sub) {
+    ended = true;
+    if (document.pointerLockElement === cv && document.exitPointerLock) {
+      document.exitPointerLock();
+    }
+    endCard.className = 'card ' + kind;
+    document.getElementById('end-title').textContent = title;
+    document.getElementById('end-sub').textContent = sub;
+    const st = POLICE.getStats();
+    document.getElementById('st-apples').textContent = got + ' / ' + APPLES.length;
+    document.getElementById('st-chaos').textContent = st.chaos;
+    document.getElementById('st-stars').textContent = st.maxStars + ' ★';
+    document.getElementById('st-smashed').textContent = st.smashed + st.carsRammed;
+    arrestBox.classList.remove('on');
+    wolfWarn.classList.remove('on');
+    endOv.classList.add('on');
+  }
+
+  POLICE.init(Wd, models, hAt, BLD, collideTrees, ENG, AUDIO, {
+    onSay: say,
+    onStars: updateStarsUI,
+    onChaos: (score) => {
+      chaosVal.textContent = score;
+      if (score > 0) chaosPill.classList.add('on');
+    },
+    onArrestProgress: (pct) => {
+      arrestBox.classList.toggle('on', pct > 0.02 && !ended);
+      arrestFill.style.width = Math.min(100, Math.round(pct * 100)) + '%';
+    },
+    onBusted: () => {
+      showEndScreen('busted', 'BUSTED', 'Ljungby Polis caught the rogue elk of Bolmsö! Your antler-ramming spree is over.');
+    },
+  });
+
+  WOLVES.init(Wd, models, hAt, BLD, collideTrees, ENG, AUDIO, {
+    onSay: say,
+    onBite: (dmg) => {
+      elk.hp = Math.max(0, elk.hp - dmg);
+      vignetteT = 0.45;
+      say('A grey wolf bit you! Gallop, swim, or antler-ram it!', 2200);
+      if (elk.hp <= 0 && !ended) {
+        AUDIO.busted();
+        showEndScreen('wolf', 'TAKEN DOWN', 'A pack wolf of the Småland woods caught you. Stay alert on the forest trails!');
+      }
+    },
+  });
+
+  function resetGame(lockNow = true) {
+    ended = false;
+    paused = false;
+    got = 0;
+    cntEl.textContent = '0';
+    chaosVal.textContent = '0';
+    chaosPill.classList.remove('on');
+    for (let i = 0; i < APPLES.length; i++) APPLES[i].got = false;
+    elk.x = -5; elk.z = 9.5;
+    elk.gy = hAt(-5, 9.5); elk.y = elk.gy;
+    elk.h = Math.PI * 0.55; elk.vy = 0; elk.sp = 0; elk.ph = 0; elk.idle = 0;
+    elk.swim = false; elk.hp = 100; elk.stam = 100;
+    elk.ramT = 0; elk.ramCd = 0; elk.bellowCd = 0; elk.tranqSlow = 1;
+    camYaw = elk.h + Math.PI; camPitch = 0.28; camDist = 10.5; actualCamDist = 10.5;
+    POLICE.reset();
+    WOLVES.reset();
+    updateStarsUI(0, false);
+    arrestBox.classList.remove('on');
+    wolfWarn.classList.remove('on');
+    endOv.classList.remove('on');
+    pauseOv.classList.remove('on');
+    introOv.classList.remove('on');
+    started = true;
+    say('Explore Bollstad, eat apples, or press Click/F to cause chaos!', 3200);
+    if (lockNow && !isTouch && cv.requestPointerLock) {
+      try { cv.requestPointerLock(); } catch (e) {}
+    }
+  }
+
+  // ---------- Actions: Jump, Antler Ram, Bellow ----------
+  function doJump() {
+    if (!started || paused || ended) return;
+    if (elk.y <= elk.gy + 0.08 && !elk.swim && elk.stam >= 8) {
+      elk.vy = 6.6;
+      elk.stam = Math.max(0, elk.stam - 8);
+      AUDIO.jump();
+    }
+  }
+
+  function doRam() {
+    if (!started || paused || ended || elk.ramCd > 0) return;
+    elk.ramT = 0.36;
+    elk.ramCd = 0.62;
+    if (!elk.swim) elk.sp = Math.max(elk.sp, 11.5);
+    const pRes = POLICE.ram(elk.x, elk.z, elk.h, elk.sp);
+    const wHit = WOLVES.ramCheck(elk.x, elk.z, elk.h);
+    if (!pRes.hit && !wHit) {
+      AUDIO.jump();
+      ENG.particles.burst(elk.x + Math.sin(elk.h) * 1.8, elk.y + 1.2, elk.z + Math.cos(elk.h) * 1.8, 5, [0.75, 0.72, 0.62], 3.0, 0.14, 0.35, 9);
+    }
+  }
+
+  function doBellow() {
+    if (!started || paused || ended || elk.bellowCd > 0) return;
+    elk.bellowCd = 2.6;
+    AUDIO.bellow();
+    POLICE.bellow(elk.x, elk.z);
+    WOLVES.alertNearby(elk.x, elk.z, 62);
+    ENG.particles.burst(elk.x + Math.sin(elk.h) * 1.9, elk.y + 2.3, elk.z + Math.cos(elk.h) * 1.9, 8, [0.92, 0.96, 1.0], 2.5, 0.14, 0.5, -1);
+    say('BUUUUAAAH! (Your elk bellow echoes across Bolmsö)', 1800);
+  }
+
+  // ---------- Pointer Lock & Input Handling ----------
+  const K = {};
+  function clearKeys() { for (const k in K) K[k] = 0; }
+
+  addEventListener('keydown', e => {
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) {
+      if (started && !paused && !ended) e.preventDefault();
+    }
+    K[e.code] = 1;
+    if (e.code === 'Space') doJump();
+    else if (e.code === 'KeyF') doRam();
+    else if (e.code === 'KeyQ') doBellow();
+    else if (e.code === 'KeyM' || e.code === 'Tab') {
+      if (started && !paused && !ended) {
+        mmBig = !mmBig;
+        mm.classList.toggle('big', mmBig);
+      }
+    } else if (e.code === 'KeyR' && ended) {
+      resetGame(true);
+    } else if (e.code === 'Escape' && started && !ended) {
+      // If pointer wasn't locked, Escape still toggles Pause cleanly
+      if (!isLocked) {
+        paused = !paused;
+        pauseOv.classList.toggle('on', paused);
+        if (paused) clearKeys();
+      }
+    }
+  });
+  addEventListener('keyup', e => { K[e.code] = 0; });
+  addEventListener('blur', clearKeys);
+
+  document.addEventListener('pointerlockchange', () => {
+    isLocked = (document.pointerLockElement === cv);
+    reticle.classList.toggle('on', isLocked);
+    if (isLocked) {
+      paused = false;
+      pauseOv.classList.remove('on');
+    } else if (started && !ended && !isTouch) {
+      // User pressed Esc (or exited lock): release cursor cleanly & open pause menu
+      paused = true;
+      clearKeys();
+      pauseOv.classList.add('on');
+    }
+  });
+
+  // Mouse look when pointer-locked
+  document.addEventListener('mousemove', e => {
+    if (!isLocked || paused || ended) return;
+    // Clamp extreme browser jump spikes on lock entry
+    const dx = Math.max(-180, Math.min(180, e.movementX || 0));
+    const dy = Math.max(-180, Math.min(180, e.movementY || 0));
+    camYaw -= dx * 0.0024 * mouseSens;
+    camPitch = Math.max(-0.08, Math.min(1.18, camPitch + dy * 0.0020 * mouseSens));
+    lastManualLook = performance.now();
+  });
+
+  // Mouse clicks on canvas: lock cursor or antler ram / bellow when locked
+  cv.addEventListener('mousedown', e => {
+    if (isTouch) return;
+    if (!started || ended) return;
+    AUDIO.init();
+    if (!isLocked) {
+      if (!paused && cv.requestPointerLock) {
+        try { cv.requestPointerLock(); } catch (err) {}
+      }
+      return;
+    }
+    if (e.button === 0) doRam();
+    else if (e.button === 2) doBellow();
+  });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+
+  cv.addEventListener('wheel', e => {
+    camDist = Math.max(4.5, Math.min(24, camDist * (1 + e.deltaY * 0.001)));
+    e.preventDefault();
+  }, { passive: false });
+
+  // Mobile Touch Controls (virtual left joystick + right orbit drag)
+  let joy = null, jx = 0, jz = 0, drag = null;
+  const jb = document.getElementById('joy'), jk = document.getElementById('knob');
+  cv.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch' && !isTouch) return;
+    AUDIO.init();
+    cv.setPointerCapture(e.pointerId);
+    if (e.clientX < innerWidth * 0.45 && !joy) {
+      joy = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      jb.style.display = 'block';
+      jb.style.left = e.clientX + 'px';
+      jb.style.top = e.clientY + 'px';
+      jk.style.transform = 'translate(-50%,-50%)';
+    } else if (!drag) {
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (joy && e.pointerId === joy.id) {
+      let dx = e.clientX - joy.x, dy = e.clientY - joy.y;
+      const l = Math.hypot(dx, dy), m = 55;
+      if (l > m) { dx *= m / l; dy *= m / l; }
+      jx = dx / m; jz = -dy / m;
+      jk.style.transform = `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;
+    } else if (drag && e.pointerId === drag.id) {
+      camYaw -= (e.clientX - drag.x) * 0.0075 * mouseSens;
+      camPitch = Math.max(-0.04, Math.min(1.18, camPitch + (e.clientY - drag.y) * 0.005 * mouseSens));
+      drag.x = e.clientX; drag.y = e.clientY;
+      lastManualLook = performance.now();
+    }
+  });
+  const endTouch = e => {
+    if (joy && e.pointerId === joy.id) { joy = null; jx = jz = 0; jb.style.display = 'none'; }
+    if (drag && e.pointerId === drag.id) drag = null;
+  };
+  cv.addEventListener('pointerup', endTouch);
+  cv.addEventListener('pointercancel', endTouch);
+
+  document.getElementById('jump').addEventListener('pointerdown', e => { e.stopPropagation(); AUDIO.init(); doJump(); });
+  document.getElementById('bash').addEventListener('pointerdown', e => { e.stopPropagation(); AUDIO.init(); doRam(); });
+  document.getElementById('bellow').addEventListener('pointerdown', e => { e.stopPropagation(); AUDIO.init(); doBellow(); });
+  document.getElementById('zoom').addEventListener('pointerdown', e => { e.stopPropagation(); camDist = camDist > 13 ? 7 : (camDist > 8.5 ? 16 : 10.5); });
+  mm.addEventListener('pointerdown', e => { e.stopPropagation(); mmBig = !mmBig; mm.classList.toggle('big', mmBig); });
+
+  // UI Buttons
+  document.getElementById('go').addEventListener('click', () => {
+    AUDIO.init();
+    started = true;
+    introOv.classList.remove('on');
+    if (isTouch) {
+      try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
+    } else if (cv.requestPointerLock) {
+      try { cv.requestPointerLock(); } catch (e) {}
+    }
+    say('Find all ' + APPLES.length + ' apples — or Click/F to smash things & attract POLIS!', 3500);
+  });
+
+  document.getElementById('resume').addEventListener('click', () => {
+    AUDIO.init();
+    paused = false;
+    pauseOv.classList.remove('on');
+    if (!isTouch && cv.requestPointerLock) {
+      try { cv.requestPointerLock(); } catch (e) {}
+    }
+  });
+  document.getElementById('restart-p').addEventListener('click', () => { AUDIO.init(); resetGame(true); });
+  document.getElementById('play-again').addEventListener('click', () => { AUDIO.init(); resetGame(true); });
+
+  const sensIn = document.getElementById('sens');
+  const sensV = document.getElementById('sens-v');
+  sensIn.addEventListener('input', () => {
+    mouseSens = parseFloat(sensIn.value) || 1.0;
+    sensV.textContent = mouseSens.toFixed(1) + '×';
+  });
+  const muteBtn = document.getElementById('mute-btn');
+  muteBtn.addEventListener('click', () => {
+    AUDIO.init();
+    const next = !AUDIO.isMuted();
+    AUDIO.setMuted(next);
+    muteBtn.textContent = next ? 'Sound: OFF' : 'Sound: ON';
+  });
+
+  // ---------- Movement & Collision ----------
+  function move(dt) {
+    elk.ramT = Math.max(0, elk.ramT - dt);
+    elk.ramCd = Math.max(0, elk.ramCd - dt);
+    elk.bellowCd = Math.max(0, elk.bellowCd - dt);
+    borderWarnCd = Math.max(0, borderWarnCd - dt);
+    vignetteT = Math.max(0, vignetteT - dt);
+    vignette.classList.toggle('on', vignetteT > 0 || elk.hp < 35);
+
+    // Passive slow health regen when not actively taking damage
+    if (elk.hp > 0 && elk.hp < 100) elk.hp = Math.min(100, elk.hp + dt * 1.4);
+
+    let ix = jx, iz = jz;
+    if (K.KeyW || K.ArrowUp) iz += 1;
+    if (K.KeyS || K.ArrowDown) iz -= 1;
+    if (K.KeyA || K.ArrowLeft) ix -= 1;
+    if (K.KeyD || K.ArrowRight) ix += 1;
+    const rawLen = Math.hypot(ix, iz);
+    if (rawLen > 1) { ix /= rawLen; iz /= rawLen; }
+
+    let mag = Math.min(1, Math.hypot(ix, iz));
+    const wantGallop = ((K.ShiftLeft || K.ShiftRight) && mag > 0.1) || (joy && mag > 0.72);
+    const canGallop = wantGallop && elk.stam > 2 && !elk.swim;
+    if (canGallop) {
+      mag = 1.0;
+      elk.stam = Math.max(0, elk.stam - dt * 15);
+    } else {
+      if (mag > 0 && !joy) mag = 0.58;
+      elk.stam = Math.min(100, elk.stam + dt * (mag < 0.1 ? 26 : 12));
+    }
+
+    const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
+    const rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
+    const mvx = fx * iz + rx * ix;
+    const mvz = fz * iz + rz * ix;
+    const ml = Math.hypot(mvx, mvz);
+
+    // Check walkable jetty deck vs terrain height
+    const onJetty =
+      elk.x >= jettyBox.x0 && elk.x <= jettyBox.x1 &&
+      elk.z >= jettyBox.z0 && elk.z <= jettyBox.z1 &&
+      elk.y >= jettyBox.deckY - 0.65;
+    const terrainH = hAt(elk.x, elk.z);
+    elk.gy = onJetty ? Math.max(terrainH, jettyBox.deckY) : terrainH;
+    const depth = onJetty ? 0 : -terrainH;
+    elk.swim = !onJetty && depth > 1.3;
+
+    const surf = onJetty ? 'wood' : surfaceAt(elk.x, elk.z);
+    const pathBoost = (surf === 'asphalt' || surf === 'gravel') ? 1.12 : 1.0;
+
+    let target = mag < 0.08 ? 0 : (mag < 0.65 ? (mag / 0.65) * 6.2 : 6.2 + ((mag - 0.65) / 0.35) * 8.2);
+    target *= pathBoost;
+    if (elk.swim) target *= 0.38;
+    else if (depth > 0) target *= Math.max(0.45, 1 - depth * 0.35);
+    if (elk.tranqSlow < 0.99) target *= elk.tranqSlow;
+
+    elk.sp += (target - elk.sp) * Math.min(1, dt * (target > elk.sp ? 5.5 : 7.0));
+
+    if (ml > 0.01) {
+      const wantH = Math.atan2(mvx, mvz);
+      let d = wantH - elk.h;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      elk.h += d * Math.min(1, dt * (elk.sp > 7 ? 6.5 : 10.0));
+    }
+
+    let nx = elk.x + Math.sin(elk.h) * elk.sp * dt;
+    let nz = elk.z + Math.cos(elk.h) * elk.sp * dt;
+
+    // Building OBB collisions
+    for (let i = 0; i < BLD.length; i++) {
+      const b = BLD[i];
+      const dx = nx - b.x, dz = nz - b.z;
+      const u = dx * b.c + dz * b.s;
+      const v = -dx * b.s + dz * b.c;
+      if (Math.abs(u) < b.hw && Math.abs(v) < b.hd) {
+        const pu = b.hw - Math.abs(u), pv = b.hd - Math.abs(v);
+        let U = u, V = v;
+        if (pu < pv) U = (u >= 0 ? 1 : -1) * b.hw;
+        else V = (v >= 0 ? 1 : -1) * b.hd;
+        nx = b.x + U * b.c - V * b.s;
+        nz = b.z + U * b.s + V * b.c;
+      }
+    }
+
+    // Tree trunk collisions
+    const trP = collideTrees(nx, nz, 0.55);
+    nx = trP[0]; nz = trP[1];
+
+    // Log piles & boat collisions
+    for (let i = 0; i < logColliders.length; i++) {
+      const lc = logColliders[i];
+      const dx = nx - lc.x, dz = nz - lc.z, d = Math.hypot(dx, dz);
+      if (d < lc.r && d > 0.001) { nx = lc.x + (dx / d) * lc.r; nz = lc.z + (dz / d) * lc.r; }
+    }
+
+    // Large mossy boulders collision
+    const rkx = Math.floor(nx / 8), rkz = Math.floor(nz / 8);
+    for (let a = -1; a <= 1; a++) {
+      for (let c = -1; c <= 1; c++) {
+        const L = rockHash.get((rkx + a) + ',' + (rkz + c));
+        if (!L) continue;
+        for (let i = 0; i < L.length; i++) {
+          const rk = L[i];
+          const dx = nx - rk[0], dz = nz - rk[1], rr = 0.72 * rk[2], d = Math.hypot(dx, dz);
+          if (d < rr && d > 0.001) { nx = rk[0] + (dx / d) * rr; nz = rk[1] + (dz / d) * rr; }
+        }
+      }
+    }
+
+    // Police cruisers & intact parked cars / props collision
+    const polP = POLICE.collide(nx, nz);
+    nx = polP[0]; nz = polP[1];
+
+    // Physical roadblock/closed-bridge barrier collisions
+    for (let i = 0; i < BARRIERS.length; i++) {
+      const br = BARRIERS[i];
+      const dx = nx - br.x, dz = nz - br.z;
+      const c = Math.cos(br.r), s = Math.sin(br.r);
+      const u = dx * c - dz * s;
+      const v = dx * s + dz * c;
+      const hw = (br.w || 6) * 0.55, hd = 1.1;
+      if (Math.abs(u) < hw && Math.abs(v) < hd) {
+        const pu = hw - Math.abs(u), pv = hd - Math.abs(v);
+        let U = u, V = v;
+        if (pu < pv) U = (u >= 0 ? 1 : -1) * hw;
+        else V = (v >= 0 ? 1 : -1) * hd;
+        nx = br.x + U * c + V * s;
+        nz = br.z - U * s + V * c;
+        if (borderWarnCd <= 0) {
+          borderWarnCd = 3.5;
+          say('Road closed ahead — Bolmsö bridge & forestry barrier!', 2400);
+        }
+      }
+    }
+
+    // Natural deep-water current pushback along NW Lake Bolmen buoy line + outer land stone walls
+    const inDeepWest = nx < ox + 11 && hAt(nx, nz) < -0.5;
+    const inDeepNorth = nz < oz + 11 && hAt(nx, nz) < -0.5;
+    if (inDeepWest || inDeepNorth) {
+      if (inDeepWest) nx += (ox + 11 - nx) * Math.min(1, dt * 4.5);
+      if (inDeepNorth) nz += (oz + 11 - nz) * Math.min(1, dt * 4.5);
+      if (borderWarnCd <= 0) {
+        borderWarnCd = 4.0;
+        say('Deep Lake Bolmen! Cold current is too strong past the buoys.', 2600);
+      }
+    }
+
+    const clampedX = Math.max(ox + 4.8, Math.min(ox + WM - 4.8, nx));
+    const clampedZ = Math.max(oz + 4.8, Math.min(oz + HM - 4.8, nz));
+    if ((clampedX !== nx || clampedZ !== nz) && !inDeepWest && !inDeepNorth && borderWarnCd <= 0) {
+      borderWarnCd = 4.0;
+      say('Dense Småland stone wall & thicket blocks the way.', 2200);
+    }
+    nx = clampedX; nz = clampedZ;
+
+    if (Math.hypot(nx - elk.x, nz - elk.z) < elk.sp * dt * 0.25) elk.sp *= 0.88;
+    elk.x = nx; elk.z = nz;
+
+    const onJetty2 =
+      elk.x >= jettyBox.x0 && elk.x <= jettyBox.x1 &&
+      elk.z >= jettyBox.z0 && elk.z <= jettyBox.z1 &&
+      elk.y >= jettyBox.deckY - 0.65;
+    const h2 = hAt(nx, nz);
+    elk.gy = onJetty2 ? Math.max(h2, jettyBox.deckY) : h2;
+    elk.swim = !onJetty2 && -h2 > 1.3;
+    const base = elk.swim ? -1.3 : elk.gy;
+
+    elk.vy -= 17.5 * dt;
+    elk.y += elk.vy * dt;
+    if (elk.y <= base) {
+      if (elk.wasAirborne && elk.vy < -3.5) {
+        AUDIO.land(surf);
+        const col = surf === 'water' ? [0.85, 0.94, 1.0] : (surf === 'gravel' ? [0.68, 0.62, 0.5] : [0.35, 0.52, 0.25]);
+        ENG.particles.burst(elk.x, Math.max(0.05, elk.y + 0.1), elk.z, 7, col, 3.2, 0.15, 0.45, 10);
+      }
+      elk.y = base;
+      elk.vy = 0;
+      elk.wasAirborne = false;
+    } else if (elk.y > base + 0.25) {
+      elk.wasAirborne = true;
+    }
+
+    // Gait phase, hoofstep audio & movement dust/splash particles
+    const dPh = dt * (elk.sp < 5 ? elk.sp * 2.1 : 6.2 + elk.sp * 0.78);
+    elk.ph += dPh;
+    elk.idle = elk.sp < 0.3 ? elk.idle + dt : 0;
+
+    if (elk.sp > 0.7 && !elk.wasAirborne) {
+      elk.stepAccum += dPh;
+      const stepStride = elk.sp > 7 ? 2.8 : 3.2;
+      if (elk.stepAccum >= stepStride) {
+        elk.stepAccum -= stepStride;
+        AUDIO.step(surf, elk.sp > 7.5);
+        if (elk.swim || surf === 'water') {
+          ENG.particles.burst(elk.x, 0.08, elk.z, 4, [0.85, 0.94, 1.0], 2.2, 0.14, 0.45, 7);
+        } else if (elk.sp > 7.2) {
+          const pCol = surf === 'gravel' ? [0.7, 0.64, 0.52] : (surf === 'asphalt' ? [0.55, 0.55, 0.56] : [0.38, 0.52, 0.28]);
+          ENG.particles.burst(elk.x - Math.sin(elk.h) * 0.9, elk.gy + 0.12, elk.z - Math.cos(elk.h) * 0.9, 3, pCol, 2.0, 0.13, 0.4, 8);
+        }
+      }
+    }
+
+    // Gentle auto-follow camera ONLY on touch devices when not dragging (desktop pointer-lock stays fully under mouse control!)
+    if (isTouch && ml > 0.01 && !drag && performance.now() - lastManualLook > 1800 && elk.sp > 1.5) {
+      let d = elk.h + Math.PI - camYaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      camYaw += d * Math.min(1, dt * 1.4);
+    }
+
+    // Apple pickups!
+    for (let i = 0; i < APPLES.length; i++) {
+      const a = APPLES[i];
+      if (!a.got && Math.hypot(a.x - elk.x, a.z - elk.z) < 2.5) {
+        a.got = true;
+        got++;
+        cntEl.textContent = got;
+        elk.hp = Math.min(100, elk.hp + 35);
+        elk.stam = Math.min(100, elk.stam + 65);
+        AUDIO.apple();
+        ENG.particles.burst(a.x, hAt(a.x, a.z) + 1.5, a.z, 14, [0.92, 0.18, 0.12], 4.5, 0.16, 0.55, 11);
+        ENG.particles.burst(a.x, hAt(a.x, a.z) + 1.6, a.z, 6, [0.35, 0.72, 0.22], 3.8, 0.14, 0.5, 9);
+        if (a.yard) {
+          POLICE.addHeat(14, 'Private orchard raid!', a.x, a.z);
+        }
+        if (got === APPLES.length) {
+          AUDIO.victory();
+          showEndScreen('win', 'BOLMSÖ CHAMPION!', 'You ate every single apple across Bollstad and the southern meadows!');
+        } else {
+          const quip = a.yard
+            ? ['Stolen garden apple! +Wanted', 'Orchard heist! Delicious!'][got % 2]
+            : ['Mums!', 'Crunch!', 'Sweet Småland apple!', 'Another one!'][got % 4];
+          say(quip + '  ' + got + ' / ' + APPLES.length, 1700);
+        }
+      }
+    }
+
+    // Update HUD bars
+    hpBar.style.width = Math.round(elk.hp) + '%';
+    hpBar.classList.toggle('low', elk.hp < 40);
+    stamBar.style.width = Math.round(elk.stam) + '%';
+  }
+
+  // ---------- Spring-Arm Camera Collision (No Disappearing Trees!) ----------
+  function computeCamera(dt) {
+    const tgt = [elk.x, elk.y + 2.35, elk.z];
+    const dirX = Math.sin(camYaw) * Math.cos(camPitch);
+    const dirY = Math.sin(camPitch);
+    const dirZ = Math.cos(camYaw) * Math.cos(camPitch);
+
+    let maxD = camDist;
+    // Ray-march 14 samples along camera arm against buildings, tree trunks, and ground!
+    const steps = 14;
+    for (let s = 2; s <= steps; s++) {
+      const d = (s / steps) * camDist;
+      const px = tgt[0] + dirX * d;
+      const py = tgt[1] + dirY * d;
+      const pz = tgt[2] + dirZ * d;
+
+      // Ground clearance check
+      const gh = Math.max(hAt(px, pz), 0) + 0.65;
+      if (py < gh) {
+        maxD = Math.min(maxD, Math.max(3.2, d - 0.8));
+        break;
+      }
+
+      // Building OBB check
+      let hitSolid = false;
+      for (let i = 0; i < BLD.length; i++) {
+        const b = BLD[i];
+        const dx = px - b.x, dz = pz - b.z;
+        const u = dx * b.c + dz * b.s;
+        const v = -dx * b.s + dz * b.c;
+        if (Math.abs(u) < b.hw + 0.45 && Math.abs(v) < b.hd + 0.45 && py < hAt(b.x, b.z) + (b.h || 4) + 2.5) {
+          maxD = Math.min(maxD, Math.max(3.0, d - 0.9));
+          hitSolid = true;
+          break;
+        }
+      }
+      if (hitSolid) break;
+
+      // Tree trunk spring-arm pull-in (trees STAY visible, camera gently pulls closer if directly blocked by a trunk!)
+      const kx = Math.floor(px / 6), kz = Math.floor(pz / 6);
+      for (let a = -1; a <= 1 && !hitSolid; a++) {
+        for (let c = -1; c <= 1 && !hitSolid; c++) {
+          const L = TH.get((kx + a) + ',' + (kz + c));
+          if (!L) continue;
+          for (let i = 0; i < L.length; i++) {
+            const t = L[i];
+            if (Math.hypot(px - t[0], pz - t[1]) < 0.85) {
+              maxD = Math.min(maxD, Math.max(3.6, d - 0.8));
+              hitSolid = true;
+              break;
+            }
+          }
+        }
+      }
+      if (hitSolid) break;
+    }
+
+    const rate = maxD < actualCamDist ? 14.0 : 4.5;
+    actualCamDist += (maxD - actualCamDist) * Math.min(1, dt * rate);
+
+    const eye = [
+      tgt[0] + dirX * actualCamDist,
+      Math.max(tgt[1] + dirY * actualCamDist, Math.max(hAt(tgt[0] + dirX * actualCamDist, tgt[2] + dirZ * actualCamDist), 0) + 0.75),
+      tgt[2] + dirZ * actualCamDist,
+    ];
+    return { tgt, eye };
+  }
+
+  // ---------- Draw Elk ----------
+  function drawElk() {
+    const gallop = elk.sp > 7.2;
+    const a = Math.min(1, elk.sp / 4.5);
+    const bob = gallop ? Math.abs(Math.sin(elk.ph)) * 0.13 : Math.sin(elk.ph * 2) * 0.03 * a;
+    const ramLunge = elk.ramT > 0 ? Math.sin((elk.ramT / 0.36) * Math.PI) : 0;
+    const pitch = (gallop ? Math.sin(elk.ph) * 0.055 : 0) + ramLunge * 0.16;
+
+    const E = M4.ch(M4.T(elk.x, elk.y + bob, elk.z), M4.RY(elk.h), M4.RX(pitch));
+    ENG.draw(models.elk.body, E);
+
+    const graze = Math.min(1, Math.max(0, elk.idle - 3) * 0.6);
+    const hp = -0.12 + graze * 1.1 + ramLunge * 0.65 + Math.sin(elk.ph * 2) * 0.05 * a + Math.sin(performance.now() * 0.002) * 0.03;
+    ENG.draw(models.elk.head, M4.ch(E, M4.T(0, 2.35, 1.62), M4.RX(hp)));
+
+    const L = [
+      [0.3, 1.45, 0.82, 0],
+      [-0.3, 1.45, 0.82, Math.PI],
+      [0.3, 1.45, -0.82, gallop ? 0.6 : Math.PI],
+      [-0.3, 1.45, -0.82, gallop ? 0.6 + Math.PI * 0.3 : 0],
+    ];
+    const amp = elk.swim ? 0.72 : (gallop ? 0.78 : 0.42 * a);
+    for (let i = 0; i < 4; i++) {
+      const [x, y, z, o] = L[i];
+      const p = elk.ph + o;
+      const u = Math.sin(p) * amp;
+      const k = Math.max(0, -Math.cos(p)) * amp * 1.3 * (z > 0 ? -1 : 1);
+      const H = M4.ch(E, M4.T(x, y, z), M4.RX(-u));
+      ENG.draw(models.elk.legU, H);
+      ENG.draw(models.elk.legL, M4.ch(H, M4.T(0, -0.72, 0), M4.RX(k)));
+    }
+  }
+
+  // ---------- Stylized GTA Minimap ----------
+  const mapImg = new Image();
+  function drawMap(T) {
+    const W = mm.width, H = mm.height;
+    if (!mapImg.complete) return;
+    mx.drawImage(mapImg, 0, 0, W, H);
+
+    const P = (x, z) => [((x - ox) / WM) * W, ((z - oz) / HM) * H];
+
+    // Remaining apples (golden dots; orange ring for yard/orchard apples)
+    for (let i = 0; i < APPLES.length; i++) {
+      const a = APPLES[i];
+      if (a.got) continue;
+      const [x, y] = P(a.x, a.z);
+      mx.fillStyle = a.yard ? '#ff6a3a' : '#ffd23a';
+      mx.strokeStyle = '#4a1200';
+      mx.lineWidth = 1.2;
+      mx.beginPath();
+      mx.arc(x, y, mmBig ? 4.2 : 3.2, 0, 7);
+      mx.fill();
+      mx.stroke();
+    }
+
+    // Home pin
+    const [hx, hy] = P(0, 0);
+    mx.fillStyle = '#e0332a';
+    mx.strokeStyle = '#fff';
+    mx.lineWidth = 1.5;
+    mx.beginPath();
+    mx.arc(hx, hy, mmBig ? 5.2 : 4.0, 0, 7);
+    mx.fill();
+    mx.stroke();
+
+    // Nearby/chasing wolves (orange-red diamond)
+    const wList = WOLVES.getMinimapWolves(elk.x, elk.z);
+    for (let i = 0; i < wList.length; i++) {
+      const [wx, wy] = P(wList[i].x, wList[i].z);
+      mx.fillStyle = wList[i].chasing ? '#ff3b30' : '#ff9f43';
+      mx.strokeStyle = '#111';
+      mx.lineWidth = 1.2;
+      const r = mmBig ? 5.5 : 4.5;
+      mx.beginPath();
+      mx.moveTo(wx, wy - r); mx.lineTo(wx + r, wy); mx.lineTo(wx, wy + r); mx.lineTo(wx - r, wy);
+      mx.closePath();
+      mx.fill(); mx.stroke();
+    }
+
+    // GTA flashing Police Cars, Officers & Helicopter blips!
+    const pe = POLICE.getMinimapEntities();
+    const flash = Math.floor(T * 6) % 2 === 0;
+    const polCol = flash ? '#ff2a2a' : '#2b82ff';
+    for (let i = 0; i < pe.cars.length; i++) {
+      const [px, py] = P(pe.cars[i].x, pe.cars[i].z);
+      mx.fillStyle = polCol;
+      mx.strokeStyle = '#fff';
+      mx.lineWidth = 1.5;
+      mx.beginPath();
+      mx.arc(px, py, mmBig ? 5.5 : 4.5, 0, 7);
+      mx.fill(); mx.stroke();
+    }
+    for (let i = 0; i < pe.officers.length; i++) {
+      const [px, py] = P(pe.officers[i].x, pe.officers[i].z);
+      mx.fillStyle = pe.officers[i].ranger ? '#ff9900' : polCol;
+      mx.beginPath();
+      mx.arc(px, py, mmBig ? 3.5 : 2.8, 0, 7);
+      mx.fill();
+    }
+    if (pe.heli) {
+      const [px, py] = P(pe.heli.x, pe.heli.z);
+      mx.strokeStyle = '#fff';
+      mx.fillStyle = polCol;
+      mx.lineWidth = 2;
+      mx.beginPath();
+      mx.arc(px, py, mmBig ? 7 : 5.5, 0, 7);
+      mx.fill(); mx.stroke();
+    }
+
+    // Elk player chevron + subtle camera view cone
+    const [ex, ey] = P(elk.x, elk.z);
+    mx.save();
+    mx.translate(ex, ey);
+    // Camera cone
+    mx.save();
+    mx.rotate(-camYaw);
+    mx.fillStyle = 'rgba(255,255,255,0.22)';
+    mx.beginPath();
+    mx.moveTo(0, 0);
+    mx.arc(0, 0, mmBig ? 32 : 24, -Math.PI * 0.72, -Math.PI * 0.28);
+    mx.closePath();
+    mx.fill();
+    mx.restore();
+    // Elk arrow
+    mx.rotate(-elk.h + Math.PI);
+    mx.fillStyle = '#fff';
+    mx.strokeStyle = '#000';
+    mx.lineWidth = 1.8;
+    const s = mmBig ? 9.5 : 7.5;
+    mx.beginPath();
+    mx.moveTo(0, -s); mx.lineTo(s * 0.7, s * 0.7); mx.lineTo(0, s * 0.35); mx.lineTo(-s * 0.7, s * 0.7);
+    mx.closePath();
+    mx.stroke(); mx.fill();
+    mx.restore();
+  }
+
+  // ---------- Main Loop (Fixed dt<=0 bug & proper CULL_FACE!) ----------
+  let t0 = performance.now(), T = 0, fpsA = 60;
+  let lastPolState = { spotOn: false, spotPos: [0, 30, 0], spotDir: [0, -1, 0], nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false };
+
+  function frame(now) {
+    const rawDt = (now - t0) / 1000;
+    t0 = now;
+    const dt = (rawDt > 0 && rawDt < 0.5) ? Math.min(0.05, rawDt) : 0.016;
+    if (!paused) T += dt;
+    fpsA = fpsA * 0.95 + 0.05 / Math.max(0.004, dt);
+
+    const { tgt, eye } = computeCamera(dt);
+
+    if (started && !paused && !ended) {
+      move(dt);
+      lastPolState = POLICE.update(dt, elk, eye);
+      elk.tranqSlow = lastPolState.tranqSlow ?? 1;
+      const wRes = WOLVES.update(dt, elk, eye);
+      wolfWarn.classList.toggle('on', wRes.anyChasing);
+      ENG.particles.update(dt);
+      AUDIO.update(dt, {
+        speed: elk.sp,
+        swim: elk.swim,
+        nearestSirenDist: lastPolState.nearestSirenDist,
+        sirenActive: lastPolState.sirenActive,
+        heliDist: lastPolState.heliDist,
+        heliActive: lastPolState.heliActive,
+        inForest: surfaceAt(elk.x, elk.z) === 'grass',
+      });
+    } else if (ended) {
+      // Gentle cinematic orbit around the elk on BUSTED / VICTORY screen!
+      camYaw += dt * 0.35;
+      ENG.particles.update(dt);
+      AUDIO.update(dt, { speed: 0, swim: false, nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false, inForest: false });
+    } else {
+      // Intro/paused idle slow camera drift
+      if (!started) camYaw += dt * 0.09;
+      AUDIO.update(dt, { speed: 0, swim: false, nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false, inForest: true });
+    }
+
+    const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
+    const w = Math.max(1, Math.round(cv.clientWidth * dpr));
+    const h = Math.max(1, Math.round(cv.clientHeight * dpr));
+
+    ENG.beginFrame(w, h, eye, tgt, T, {
+      elkPos: tgt,
+      spotPos: lastPolState.spotPos,
+      spotDir: lastPolState.spotDir,
+      spotOn: lastPolState.spotOn ? 1 : 0,
+      fogNear: 120,
+      fogFar: 360,
+    });
+
+    // 1. Sky dome (disable cull & depth write, then IMMEDIATELY restore both!)
+    ENG.setBlend(false, false, false);
+    ENG.setCull(false);
+    ENG.draw(skyMesh, M4.T(eye[0], 0, eye[2]), 3);
+    ENG.setCull(true);
+    ENG.setBlend(false, false, true);
+
+    // 2. Distant Lake Bolmen & Småland panoramic horizon islands (soft blue atmospheric haze)
+    if (models.horizonMesh) {
+      ENG.setFog(260, 1300);
+      ENG.draw(models.horizonMesh, M4.T(ox + WM * 0.5, 0, oz + HM * 0.5), 0);
+      ENG.setFog(120, 360);
+    }
+
+    // 3. High-quality procedural biome-splatted terrain, outer apron, roads, buildings & static landmarks
+    ENG.draw(terrainMesh, M4.id(), 1);
+    ENG.draw(outerMesh, M4.id(), 0);
+    ENG.draw(models.roadsMesh, M4.id(), 0);
+    ENG.draw(models.buildingsMesh, M4.id(), 0);
+    ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
+
+    // 4. Natural border props: closed-road barriers, dry-stone walls, bobbing lake buoys
+    const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
+    if (models.border) {
+      if (models.border.barrier) {
+        for (let i = 0; i < BARRIERS.length; i++) {
+          const br = BARRIERS[i];
+          if (Math.hypot(br.x - eye[0], br.z - eye[2]) > 220) continue;
+          const sc = (br.w || 6) / 5.5;
+          ENG.draw(models.border.barrier, M4.ch(M4.T(br.x, hAt(br.x, br.z), br.z), M4.RY(br.r), M4.S(sc, 1, 1)));
+        }
+      }
+      if (models.border.stoneWall) {
+        for (let i = 0; i < BORDER_WALLS.length; i++) {
+          const bw = BORDER_WALLS[i];
+          if (Math.hypot(bw[0] - eye[0], bw[1] - eye[2]) > 180) continue;
+          ENG.draw(models.border.stoneWall, M4.ch(M4.T(bw[0], hAt(bw[0], bw[1]) - 0.1, bw[1]), M4.RY(bw[2]), M4.S(2.3, 1.05, 1.0)));
+        }
+      }
+      if (models.border.buoy) {
+        for (let i = 0; i < BUOYS.length; i++) {
+          const bu = BUOYS[i];
+          if (Math.hypot(bu[0] - eye[0], bu[1] - eye[2]) > 240) continue;
+          const bobY = Math.sin(T * 2.1 + i * 1.3) * 0.12;
+          const tilt = Math.cos(T * 1.7 + i) * 0.08;
+          ENG.draw(models.border.buoy, M4.ch(M4.T(bu[0], bobY, bu[1]), M4.RZ(tilt)));
+        }
+      }
+    }
+
+    // 5. Instanced Trees (fadeCam = false -> trees NEVER vanish!)
+    for (let i = 0; i < treeBatches.length; i++) {
+      ENG.drawInstanced(treeBatches[i], eye, fwdX, fwdZ, 290, 0.75, false);
+    }
+
+    // 6. Instanced Classified Foliage (grass, wildflowers, ferns, bilberry bushes, boulders, reeds)
+    ENG.setCull(false); // double-sided thin grass/fern/reed blades
+    for (let i = 0; i < folBatches.length; i++) {
+      const fb = folBatches[i];
+      if (fb.batch) ENG.drawInstanced(fb.batch, eye, fwdX, fwdZ, fb.dist, fb.sway, false);
+    }
+    ENG.setCull(true);
+
+    // 7. Elk, Apples, Home Pin, Wolves & Police/Props/Villagers
+    drawElk();
+
+    for (let i = 0; i < APPLES.length; i++) {
+      const a = APPLES[i];
+      if (a.got) continue;
+      if (Math.hypot(a.x - eye[0], a.z - eye[2]) > 210) continue;
+      const y = hAt(a.x, a.z);
+      ENG.draw(models.apple.bush, M4.T(a.x, y, a.z));
+      const appleTint = a.yard ? [1.12, 0.92, 0.72] : [1, 1, 1];
+      ENG.draw(models.apple.apple, M4.ch(M4.T(a.x, y + 1.55 + Math.sin(T * 2.2 + a.x) * 0.2, a.z), M4.RY(T * 1.6)), 0, 1, appleTint);
+    }
+
+    // Floating home Bollstad pin
+    const py = hAt(0, 0) + 17 + Math.sin(T * 1.5) * 0.6;
+    ENG.draw(models.pin, M4.ch(M4.T(-1, py, -1), M4.RY(T)));
+
+    WOLVES.draw(ENG, T);
+    POLICE.draw(ENG, T);
+
+    // 8. Particles
+    ENG.particles.draw();
+
+    // 9. Transparent pass: altitude-scaled elk blob shadow + Lake Bolmen water
+    ENG.setBlend(true, false, false);
+    if (!elk.swim) {
+      const alt = Math.max(0, elk.y - elk.gy);
+      const sc = Math.max(0.45, 1 - alt * 0.22);
+      const alpha = Math.max(0.12, 0.45 - alt * 0.14);
+      ENG.draw(models.blob, M4.ch(M4.T(elk.x, elk.gy + 0.08, elk.z), M4.RY(elk.h), M4.S(1.1 * sc, 1, 2.0 * sc)), 4, alpha);
+    }
+    ENG.draw(waterMesh, M4.id(), 2);
+    ENG.setBlend(false, false, true);
+
+    drawMap(T);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- Load Biome Splat Texture & Stylized Minimap ----------
+  let loadedCount = 0;
+  function onAssetReady() {
+    loadedCount++;
+    if (loadedCount >= 2) {
+      const goBtn = document.getElementById('go');
+      goBtn.disabled = false;
+      goBtn.textContent = isTouch ? 'Start Running' : 'Click to Start & Lock Cursor';
+    }
+  }
+
+  const bmImg = new Image();
+  bmImg.onload = () => { ENG.setBiomeTexture(bmImg); onAssetReady(); };
+  bmImg.src = BIOME_IMG;
+
+  mapImg.onload = onAssetReady;
+  mapImg.src = MAP_IMG;
+
+  // Debug hooks
+  window.__elk = elk;
+  window.__police = POLICE;
+  window.__wolves = WOLVES;
+  window.__start = () => {
+    started = true;
+    introOv.classList.remove('on');
+  };
+  window.__cam = v => {
+    camYaw = v.yaw ?? camYaw;
+    camPitch = v.pitch ?? camPitch;
+    camDist = v.dist ?? camDist;
+    actualCamDist = camDist;
+  };
+
+  requestAnimationFrame(frame);
+})();

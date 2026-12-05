@@ -1,61 +1,184 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-select:none,viewport-fit=cover">
 <title>Elk on Bolmsö</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE playful outdoor game, IDEA a Swedish trail sign, PICTURE the live 3D island, COLOUR falu red + birch white + forest green, TYPE Rubik, LAYOUT full-screen canvas with thin HUD */
-:root{color-scheme:dark;--red:#a3271b;--ink:#fff;--bg:#c7dbe9}
+:root{color-scheme:dark;--red:#a3271b;--red-d:#6b170f;--gold:#f7c948;--ink:#fff;--bg:#9bc2df;--panel:#131a16e6;--border:#ffffff33}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:16px/1.4 Rubik,system-ui,sans-serif;color:var(--ink);touch-action:none;overscroll-behavior:none}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);touch-action:none;overscroll-behavior:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.hud{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:calc(env(safe-area-inset-left) + 10px);display:flex;align-items:center;gap:8px;background:var(--red);padding:7px 13px 7px 9px;border-radius:10px;font-weight:700;font-size:17px;box-shadow:0 3px 0 #6b170f;border:2px solid #fff}
-.ap{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff7a6a,#c4160c 60%,#7a0b05);position:relative}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+
+/* Top-left HUD cluster */
+.hud-left{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:calc(env(safe-area-inset-left) + 12px);display:flex;flex-direction:column;gap:8px;pointer-events:none;z-index:10}
+.pill-row{display:flex;align-items:center;gap:8px}
+.hud{display:flex;align-items:center;gap:8px;background:var(--red);padding:6px 13px 6px 9px;border-radius:10px;font-weight:700;font-size:17px;box-shadow:0 3px 0 var(--red-d),0 4px 14px #0005;border:2px solid #fff}
+.chaos-pill{background:#18211be0;border:2px solid #ffffff44;padding:6px 11px;border-radius:10px;font-weight:700;font-size:14px;color:#ffd24c;box-shadow:0 3px 10px #0005;display:none}
+.chaos-pill.on{display:flex;align-items:center;gap:6px}
+.ap{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff7a6a,#c4160c 60%,#7a0b05);position:relative;flex-shrink:0}
 .ap::after{content:"";position:absolute;width:7px;height:4px;background:#4caf2a;border-radius:4px 0;top:-3px;left:9px;transform:rotate(-25deg)}
-#mm{position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:calc(env(safe-area-inset-right) + 10px);width:96px;height:155px;border:2px solid #fff;border-radius:8px;box-shadow:0 2px 10px #0006;transition:width .2s,height .2s}
-#mm.big{width:min(70vw,340px);height:calc(min(70vw,340px)*1.618)}
-#joy{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid #ffffff99;background:#ffffff22;display:none;pointer-events:none}
+.bars{display:flex;flex-direction:column;gap:5px;width:168px}
+.bar-wrap{height:10px;background:#0d1410cc;border:1.5px solid #ffffff88;border-radius:6px;overflow:hidden;position:relative;box-shadow:0 2px 6px #0006}
+.bar-fill{height:100%;width:100%;transition:width .12s linear}
+#hp-bar{background:linear-gradient(90deg,#39b54a,#7ed957)}
+#hp-bar.low{background:linear-gradient(90deg,#d92b2b,#ff6b4a)}
+#stam-bar{background:linear-gradient(90deg,#e09f1f,#ffd65a)}
+
+/* Top-right Wanted Stars & Minimap */
+.hud-right{position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:calc(env(safe-area-inset-right) + 12px);display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:10}
+#stars{display:flex;gap:4px;padding:4px 10px;border-radius:10px;background:#0e1512cc;border:1.5px solid #ffffff44;font-size:22px;line-height:1;letter-spacing:1px;box-shadow:0 3px 12px #0006}
+#stars .st{color:#ffffff2e;text-shadow:0 1px 3px #000}
+#stars .st.on{color:var(--gold);text-shadow:0 0 8px #ffb700aa,0 2px 3px #000}
+#stars.chase{animation:sirenBorder .55s infinite alternate}
+#stars.evading .st.on{animation:evadeBlink .65s infinite alternate}
+@keyframes sirenBorder{0%{border-color:#ff3b30;box-shadow:0 0 14px #ff3b3088}100%{border-color:#2b7fff;box-shadow:0 0 14px #2b7fff88}}
+@keyframes evadeBlink{0%{opacity:1}100%{opacity:.28}}
+#mm{width:110px;height:210px;border:2px solid #fff;border-radius:10px;box-shadow:0 4px 16px #0008;transition:width .2s,height .2s;cursor:pointer;background:#1a2b20}
+#mm.big{width:min(68vw,320px);height:min(76vh,calc(min(68vw,320px)*2.04))}
+
+/* Center reticle & alerts */
+#reticle{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ffffffaa;box-shadow:0 0 0 1.5px #00000088;pointer-events:none;opacity:0;transition:opacity .15s;z-index:8}
+#reticle.on{opacity:1}
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:7;opacity:0;transition:opacity .18s;box-shadow:inset 0 0 110px 30px #c91818cc}
+#vignette.on{opacity:1}
+#siren-edge{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;transition:opacity .25s}
+#siren-edge.on{opacity:1;animation:edgeFlash .6s infinite alternate}
+@keyframes edgeFlash{0%{box-shadow:inset 0 0 70px 6px #ff2d2044}100%{box-shadow:inset 0 0 70px 6px #1e7aff44}}
+
+#warn-stack{position:fixed;left:50%;top:14%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;z-index:12}
+#arrest-box{display:none;background:#10151ee8;border:2px solid #ff3b30;border-radius:10px;padding:7px 14px;min-width:220px;text-align:center;box-shadow:0 4px 18px #0009}
+#arrest-box.on{display:block}
+#arrest-box .lbl{font-weight:800;font-size:13px;letter-spacing:1px;color:#ff6b6b;margin-bottom:4px}
+#arrest-track{height:9px;background:#ffffff22;border-radius:5px;overflow:hidden}
+#arrest-fill{height:100%;width:0%;background:linear-gradient(90deg,#ff3b30,#2b7fff)}
+#wolf-warn{display:none;background:#2a1111e8;border:2px solid #ff7b3b;border-radius:10px;padding:5px 14px;font-weight:800;font-size:13px;letter-spacing:.6px;color:#ffbe8a;box-shadow:0 4px 14px #0008}
+#wolf-warn.on{display:block}
+#msg{background:#fffffff2;color:#1b1d1b;padding:9px 18px;border-radius:12px;font-weight:700;font-size:15px;opacity:0;transform:translateY(-8px);transition:.22s;text-align:center;max-width:86vw;border-bottom:4px solid var(--red);box-shadow:0 6px 20px #0006}
+#msg.on{opacity:1;transform:translateY(0)}
+
+/* Desktop keybind bar & Mobile touch controls */
+#keys-bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#0f1713bf;border:1px solid #ffffff2e;border-radius:10px;padding:6px 14px;font-size:12.5px;color:#e6eee8;display:flex;gap:12px;align-items:center;pointer-events:none;z-index:9;white-space:nowrap;backdrop-filter:blur(4px)}
+#keys-bar b{color:#ffd65a}
+#touch-ui{display:none}
+@media (pointer:coarse){
+  #keys-bar{display:none}
+  #touch-ui{display:block}
+}
+#joy{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid #ffffff99;background:#ffffff22;display:none;pointer-events:none;z-index:11}
 #knob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:#fffd;transform:translate(-50%,-50%);box-shadow:0 2px 6px #0005}
-.btn{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 22px);width:74px;height:74px;border-radius:50%;border:3px solid #fff;background:var(--red);color:#fff;font:700 15px Rubik,sans-serif;box-shadow:0 4px 0 #6b170f;touch-action:none}
-#jump{right:calc(env(safe-area-inset-right) + 20px)}
-#zoom{right:calc(env(safe-area-inset-right) + 104px);width:54px;height:54px;font-size:13px;background:#2f4d2a;box-shadow:0 4px 0 #1a2c17}
-.hint{position:fixed;left:16px;bottom:calc(env(safe-area-inset-bottom) + 24px);font-size:13px;opacity:.85;text-shadow:0 1px 3px #000;pointer-events:none;max-width:40vw}
-#msg{position:fixed;left:50%;top:22%;transform:translate(-50%,-10px);background:#fffffff0;color:#222;padding:10px 18px;border-radius:12px;font-weight:700;opacity:0;transition:.25s;pointer-events:none;text-align:center;max-width:86vw;border-bottom:4px solid var(--red)}
-#msg.on{opacity:1;transform:translate(-50%,0)}
-#intro{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#0b1a10cc,#0b1a10ee);padding:20px}
-.card{max-width:420px;width:100%;background:#f6f3ea;color:#1d1d1b;border-radius:16px;padding:26px 24px 22px;border:3px solid #fff;box-shadow:0 10px 40px #0008;position:relative;overflow:hidden}
+.btn{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 20px);width:68px;height:68px;border-radius:50%;border:3px solid #fff;background:var(--red);color:#fff;font:700 14px inherit;box-shadow:0 4px 0 var(--red-d);touch-action:none;z-index:11;cursor:pointer}
+#jump{right:calc(env(safe-area-inset-right) + 18px)}
+#bash{right:calc(env(safe-area-inset-right) + 96px);background:#c76d16;box-shadow:0 4px 0 #7a3e09}
+#bellow{right:calc(env(safe-area-inset-right) + 18px);bottom:calc(env(safe-area-inset-bottom) + 98px);width:54px;height:54px;font-size:12px;background:#3a4f7a;box-shadow:0 4px 0 #1f2c48}
+#zoom{right:calc(env(safe-area-inset-right) + 82px);bottom:calc(env(safe-area-inset-bottom) + 98px);width:54px;height:54px;font-size:12px;background:#2f4d2a;box-shadow:0 4px 0 #1a2c17}
+
+/* Overlays: Intro, Pause, Busted/Wolf/Victory */
+.overlay{position:fixed;inset:0;display:none;place-items:center;background:linear-gradient(#0b1811d8,#08110cee);padding:20px;z-index:30;backdrop-filter:blur(4px)}
+.overlay.on{display:grid}
+.card{max-width:460px;width:100%;background:#f6f3ea;color:#1d1d1b;border-radius:16px;padding:24px 24px 20px;border:3px solid #fff;box-shadow:0 14px 48px #000a;position:relative;overflow:hidden}
 .card::before{content:"";position:absolute;inset:0 0 auto 0;height:10px;background:var(--red)}
-.card h1{font-size:34px;line-height:1.05;margin:6px 0 6px;color:var(--red);text-wrap:balance}
-.card p{margin:8px 0;font-size:15px}
-.card ul{padding-left:18px;margin:10px 0 16px;font-size:15px}
+.card.busted::before{background:linear-gradient(90deg,#e02820 50%,#1d6cf0 50%)}
+.card.wolf::before{background:linear-gradient(90deg,#7a1616,#c74a1a)}
+.card.win::before{background:linear-gradient(90deg,#2d8a3e,#f2b824)}
+.card h1{font-size:31px;line-height:1.05;margin:6px 0 8px;color:var(--red)}
+.card.busted h1{color:#153678;letter-spacing:2px;font-size:36px}
+.card.wolf h1{color:#8c1b1b}
+.card.win h1{color:#216b2e}
+.card p{margin:7px 0;font-size:14.5px;color:#333}
+.card ul{padding-left:18px;margin:10px 0 14px;font-size:14px;color:#222}
 .card li{margin:4px 0}
-#go{width:100%;height:54px;border:0;border-radius:12px;background:var(--red);color:#fff;font:700 18px Rubik,sans-serif;box-shadow:0 4px 0 #6b170f}
-#go:disabled{opacity:.6}
-.src{font-size:12px;color:#555;margin-top:12px}
-#err{position:fixed;bottom:0;left:0;right:0;color:#fff;background:#a00;font-size:13px;padding:4px;display:none}
+.cta{width:100%;height:50px;border:0;border-radius:12px;background:var(--red);color:#fff;font:700 17px inherit;box-shadow:0 4px 0 var(--red-d);cursor:pointer;margin-top:6px}
+.cta:disabled{opacity:.6;cursor:wait}
+.cta.sec{background:#2d3d33;box-shadow:0 4px 0 #18221c;height:42px;font-size:15px}
+.row-ctrl{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;font-size:14px;font-weight:600;color:#222}
+.row-ctrl input[type=range]{flex:1;accent-color:var(--red)}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 14px}
+.stat-box{background:#e9e4d6;border-radius:10px;padding:8px 10px;text-align:center}
+.stat-box .v{font-size:20px;font-weight:800;color:#1d1d1b}
+.stat-box .k{font-size:11.5px;color:#555;text-transform:uppercase;letter-spacing:.5px}
+.src{font-size:12px;color:#666;margin-top:10px}
+#err{position:fixed;bottom:0;left:0;right:0;color:#fff;background:#a00;font-size:13px;padding:5px 10px;display:none;z-index:50}
 #err:not(:empty){display:block}
 </style></head><body>
 <canvas id="c"></canvas>
-<div class="hud"><span class="ap"></span><span><span id="cnt">0</span> / <span id="tot">25</span></span></div>
-<canvas id="mm" width="340" height="550"></canvas>
-<div id="joy"><div id="knob"></div></div>
-<button class="btn" id="zoom">Zoom</button>
-<button class="btn" id="jump">Jump</button>
-<div class="hint">Drag left side to run · drag right side to look</div>
-<div id="msg"></div>
-<div id="intro"><div class="card">
-<h1>The elk of Bolmsö</h1>
-<p>You are an elk at Bollstad Hjärtstorp 2, on the island of Bolmsö in lake Bolmen. Roam the forest, fields, roads and lakeshore and eat every apple.</p>
-<ul>
-<li><b>Run:</b> drag on the left half of the screen. Push far to gallop.</li>
-<li><b>Look:</b> drag on the right half. Tap the map to enlarge it.</li>
-<li><b>Swim:</b> wade into the lake. Elks are good swimmers.</li>
-<li>Keyboard: WASD or arrows, Shift to gallop, Space to jump.</li>
-</ul>
-<button id="go" disabled>Loading the island…</button>
-<p class="src">World traced from your satellite screenshot: about 380 × 620 m around the pin.</p>
+<div id="vignette"></div>
+<div id="siren-edge"></div>
+<div id="reticle"></div>
+
+<div class="hud-left">
+  <div class="pill-row">
+    <div class="hud"><span class="ap"></span><span><span id="cnt">0</span> / <span id="tot">31</span></span></div>
+    <div class="chaos-pill" id="chaos-pill"><span>CHAOS</span><span id="chaos-val">0</span></div>
+  </div>
+  <div class="bars">
+    <div class="bar-wrap" title="Health"><div class="bar-fill" id="hp-bar"></div></div>
+    <div class="bar-wrap" title="Stamina"><div class="bar-fill" id="stam-bar"></div></div>
+  </div>
+</div>
+
+<div class="hud-right">
+  <div id="stars" aria-label="Wanted level"><span class="st">★</span><span class="st">★</span><span class="st">★</span><span class="st">★</span><span class="st">★</span></div>
+  <canvas id="mm" width="360" height="734" title="Click or press M to enlarge map"></canvas>
+</div>
+
+<div id="warn-stack">
+  <div id="arrest-box"><div class="lbl">POLIS ARRESTING YOU — RUN OR RAM!</div><div id="arrest-track"><div id="arrest-fill"></div></div></div>
+  <div id="wolf-warn">WOLF PURSUING — GALLOP, SWIM OR RAM!</div>
+  <div id="msg"></div>
+</div>
+
+<div id="keys-bar">
+  <span><b>WASD</b> Move</span>
+  <span><b>Shift</b> Gallop</span>
+  <span><b>Space</b> Jump</span>
+  <span><b>Click / F</b> Antler Ram</span>
+  <span><b>Q</b> Bellow</span>
+  <span><b>M</b> Map</span>
+  <span><b>Esc</b> Unlock / Pause</span>
+</div>
+
+<div id="touch-ui">
+  <div id="joy"><div id="knob"></div></div>
+  <button class="btn" id="bellow">Call</button>
+  <button class="btn" id="zoom">Zoom</button>
+  <button class="btn" id="bash">Ram</button>
+  <button class="btn" id="jump">Jump</button>
+</div>
+
+<div id="intro" class="overlay on"><div class="card">
+  <h1>The Elk of Bolmsö</h1>
+  <p>Roam Bollstad, its expanded southern hamlet, forest trails, and Lake Bolmen. Eat every apple — or cause mayhem and outrun Ljungby Polis.</p>
+  <ul>
+    <li><b>Mouse Look:</b> clicking locks your cursor for smooth 3D camera control. Press <b>Esc</b> anytime to release it.</li>
+    <li><b>Move:</b> WASD/Arrows, <b>Shift</b> to gallop, <b>Space</b> to jump, <b>Scroll</b> to zoom.</li>
+    <li><b>Antler Ram (Left Click / F):</b> smash mailboxes, fences, signs, and Volvos — raising your <b>GTA Wanted Stars (★–★★★★★)</b>!</li>
+    <li><b>Beware Wolves:</b> wild grey wolves prowl the deep woods independently of police. Outrun, swim, or ram them!</li>
+  </ul>
+  <button class="cta" id="go" disabled>Loading Bolmsö…</button>
+  <p class="src">Bollstad Hjärtstorp 2 &amp; Southern Crossroads · 384 × 784 m</p>
 </div></div>
+
+<div id="pause" class="overlay"><div class="card">
+  <h1>Paused</h1>
+  <p>Cursor released. Click Resume to lock your mouse and return to Bolmsö.</p>
+  <div class="row-ctrl"><span>Mouse Sensitivity</span><input id="sens" type="range" min="0.4" max="2.4" step="0.1" value="1.0"><span id="sens-v">1.0×</span></div>
+  <div class="row-ctrl"><span>Sound Effects &amp; Sirens</span><button class="cta sec" id="mute-btn" style="width:auto;padding:0 16px;margin:0">Sound: ON</button></div>
+  <button class="cta" id="resume">Resume &amp; Lock Cursor</button>
+  <button class="cta sec" id="restart-p">Restart Run</button>
+</div></div>
+
+<div id="end" class="overlay"><div class="card" id="end-card">
+  <h1 id="end-title">BUSTED</h1>
+  <p id="end-sub">Ljungby Polis caught the rogue elk of Bolmsö.</p>
+  <div class="stats-grid">
+    <div class="stat-box"><div class="v" id="st-apples">0 / 31</div><div class="k">Apples Eaten</div></div>
+    <div class="stat-box"><div class="v" id="st-chaos">0</div><div class="k">Chaos Score</div></div>
+    <div class="stat-box"><div class="v" id="st-stars">0 ★</div><div class="k">Peak Wanted</div></div>
+    <div class="stat-box"><div class="v" id="st-smashed">0</div><div class="k">Props Smashed</div></div>
+  </div>
+  <button class="cta" id="play-again">Play Again</button>
+</div></div>
+
 <div id="err"></div>
 <script>window.onerror=(m,s,l)=>{if(document.getElementById('err').dataset.nogl)return true;document.getElementById('err').textContent='Error: '+m+' (line '+l+')'};</script>
 <script>

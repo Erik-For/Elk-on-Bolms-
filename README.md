@@ -1,18 +1,25 @@
-# The elk of Bolmsö
+# The Elk of Bolmsö
 
-A small 3D browser game: you are an elk running around Bollstad Hjärtstorp 2 on Bolmsö (lake Bolmen, Småland), eating apples. It is made for phones and works with no install. Open `index.html` in any WebGL2 browser.
+A standalone 3D WebGL2 browser game: you are an elk roaming Bollstad Hjärtstorp 2 and its expanded southern meadows on Bolmsö (Lake Bolmen, Småland). Eat every apple across the island—or cause chaos and outrun Ljungby Polis while dodging wild forest wolves. Works with no install: open `index.html` in any WebGL2 browser.
 
 ## Controls
-- Phone: drag on the left half to run (push far to gallop), drag on the right half to look. Use the Jump and Zoom buttons. Tap the minimap to enlarge it.
-- Keyboard: WASD or the arrow keys, Shift to gallop, Space to jump.
+- **Desktop**: Click **Start** (or the canvas) to lock your cursor for smooth 3D mouse look; press **Esc** anytime to release the cursor and pause.
+  - **WASD / Arrow keys**: Move (`Shift` to gallop, `Space` to jump, `Scroll` to zoom)
+  - **Left Click / `F`**: Antler ram (smash mailboxes, fences, signs, Volvos, or fend off wolves)
+  - **Right Click / `Q`**: Elk bellow (spooks villagers into calling 112 & alerts nearby wolves)
+  - **`M` / `Tab`**: Enlarge radar minimap
+- **Phone / Touch**: Drag on the left half to run (push far to gallop), drag on the right half to look, and use the Jump, Ram, Call, and Zoom buttons. Tap the minimap to enlarge it.
 
 ## How it's built
-- A plain WebGL2 engine written for this game, with no dependencies (`src/game.js`).
-- The world covers about 380 × 620 m. It was traced from a satellite screenshot:
-  - lake shoreline, forest density and open fields come from the pixel colours (`tools/prep.py`, `tools/export.py`)
-  - roads and 47 buildings were hand-traced
-- Terrain height is made up (gentle slopes up from the lake), not real elevation data.
-- `src/world.js` holds the generated world data and the ground texture.
+- Plain zero-dependency WebGL2 engine split into clean modules:
+  - `src/engine.js` — WebGL2 renderer, procedural multi-scale biome-splatted terrain shader, Lake Bolmen water shader, skybox with sun & drifting clouds, particle system
+  - `src/models.js` — Detailed Norway spruce, Silver birch, and Scots pine trees; 6,000+ instanced foliage meshes; 61 detailed Swedish houses/barns/shop; panoramic Lake Bolmen horizon; natural borders; articulated elk, wolves, police, and helicopter
+  - `src/audio.js` — Procedural Web Audio API synthesizer (surface-aware hoofsteps, crunches, smashes, elk bellow, sirens, helicopter, wolf cues)
+  - `src/police.js` — GTA-style 1★–5★ wanted system with road-following Swedish Polis cruisers, foot officers, off-road Forest Rangers with tranquilizer darts, 4★–5★ Police Helicopter with searchlight, destructible props, evasion, and BUSTED flow
+  - `src/wolves.js` — Independent roaming Småland grey wolf (`Varg`) wildlife threat
+  - `src/game.js` & `src/shell.html` — Pointer Lock, spring-arm camera collision, walkable jetty, deep-water currents, HUD & radar minimap
+- The world covers **384 × 784 m** (original Bollstad satellite area + southern crossroads, orchard, and forest pond) with 6 winding forest trails (`skogsstigar`).
+- `src/world.js` holds the generated world data, biome splat map, and stylized minimap (`tools/upgrade_world.py`).
 - To rebuild `index.html`, run `python3 tools/build.py`.
 
-The ground texture comes from a Google Maps satellite screenshot, so the imagery is © Google and its data providers.
+Original base imagery derived from a Google Maps satellite screenshot (© Google and its data providers).
