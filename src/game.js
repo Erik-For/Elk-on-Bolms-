@@ -954,8 +954,9 @@
       AUDIO.apple();
       ENG.particles.burst(ax, hAt(ax, az) + 1.5, az, 14, [0.92, 0.18, 0.12], 4.5, 0.16, 0.55, 11);
       ENG.particles.burst(ax, hAt(ax, az) + 1.6, az, 6, [0.35, 0.72, 0.22], 3.8, 0.14, 0.5, 9);
-      if (isYard) {
-        POLICE.addHeat(22, 'Private orchard raid!', ax, az);
+      const witnessed = isYard && POLICE.hasNearbyVillager && POLICE.hasNearbyVillager(ax, az, 36);
+      if (witnessed) {
+        POLICE.addHeat(22, 'Caught stealing near a local!', ax, az);
       }
       if (got < APPLE_GOAL) {
         if (stopBtn) stopBtn.classList.add('on');
@@ -966,9 +967,9 @@
         say('All ' + APPLE_GOAL + ' apples eaten! ' + (typeof window.fmt === 'function' ? window.fmt(runT) : ''), 2600);
         finishAndSave(true);
       } else {
-        const quip = customQuip || (isYard
-          ? ['Stolen garden apple! +Wanted', 'Orchard heist! Delicious!'][got % 2]
-          : ['Mums!', 'Crunch!', 'Sweet Småland apple!', 'Another one!'][got % 4]);
+        const quip = customQuip || (witnessed
+          ? 'Spotted stealing near a local! +Wanted'
+          : (isYard ? 'Sneaky yard apple!' : ['Mums!', 'Crunch!', 'Sweet forest apple!', 'Another one!'][got % 4]));
         say(quip + '  ' + got + ' / ' + APPLE_GOAL, 1700);
       }
     }
@@ -1198,8 +1199,22 @@
       mx.stroke();
     }
 
-    // GTA flashing Police Cars, Officers & Helicopter blips + DIRECTIONAL VISION CONES!
+    // Untaxed villagers on radar (warm amber dots — rob them for +2 apples & Fika Turbo!)
     const pe = POLICE.getMinimapEntities();
+    if (pe.villagers) {
+      for (let i = 0; i < pe.villagers.length; i++) {
+        const [vx, vy] = P(pe.villagers[i].x, pe.villagers[i].z);
+        mx.fillStyle = '#fbbf24';
+        mx.strokeStyle = '#3b2400';
+        mx.lineWidth = 1.1;
+        mx.beginPath();
+        mx.arc(vx, vy, mmBig ? 3.8 : 2.8, 0, 7);
+        mx.fill();
+        mx.stroke();
+      }
+    }
+
+    // GTA flashing Police Cars, Officers & Helicopter blips + DIRECTIONAL VISION CONES!
     const flash = Math.floor(T * 6) % 2 === 0;
     const polCol = flash ? '#ff2a2a' : '#2b82ff';
     const coneCol = flash ? 'rgba(255,60,50,0.22)' : 'rgba(50,140,255,0.22)';

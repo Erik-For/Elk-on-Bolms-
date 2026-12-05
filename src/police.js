@@ -633,15 +633,25 @@ const POLICE = (() => {
     }
   }
 
+  function hasNearbyVillager(x, z, radius = 36) {
+    const r2 = radius * radius;
+    for (let i = 0; i < villagers.length; i++) {
+      if (dist2(villagers[i].x, villagers[i].z, x, z) <= r2) return true;
+    }
+    return false;
+  }
+
   function taxVillager(v) {
     if (!v || v.taxed) return null;
     v.taxed = true;
-    const kind = Math.random() < 0.62 ? 'apple' : 'fika';
-    burst(v.x, v.y + 1.1, v.z, 12, kind === 'fika' ? [0.98, 0.78, 0.25] : [0.95, 0.2, 0.14], 4.8, 0.18, 0.55, 11);
+    burst(v.x, v.y + 1.1, v.z, 16, [0.98, 0.78, 0.25], 5.2, 0.18, 0.6, 11);
     if (cb && typeof cb.onDropLoot === 'function') {
-      cb.onDropLoot(kind, v.x, v.z);
+      // Big outlaw reward: 2 bonus apples + 1 Fika Kanelbulle turbo boost!
+      cb.onDropLoot('apple', v.x + 0.7, v.z + 0.5);
+      cb.onDropLoot('apple', v.x - 0.7, v.z - 0.5);
+      cb.onDropLoot('fika', v.x, v.z + 0.9);
     }
-    return kind;
+    return 'bundle';
   }
 
   // ---------- Prop Launching & Ramming ----------
@@ -822,11 +832,9 @@ const POLICE = (() => {
         addHeat(24, 'Elk Tax on a villager!', v.x, v.z, 220);
         hitCount++;
         recordMsg(
-          lootKind === 'fika'
-            ? 'Elk Tax! Villager dropped a Fika Kanelbulle & called 112!'
-            : (lootKind === 'apple'
-                ? 'Elk Tax! Villager dropped a bonus apple & called 112!'
-                : 'Charged a villager! They called 112!'),
+          lootKind
+            ? 'Robbed a local! +2 Bonus Apples & Fika Turbo dropped — POLIS alerted!'
+            : 'Charged a villager! They called 112!',
           4
         );
       }
@@ -940,12 +948,7 @@ const POLICE = (() => {
       }
     }
     if (taxedLoot) {
-      say(
-        taxedLoot === 'fika'
-          ? 'Elk Tax collected! Villager dropped a Fika Kanelbulle & called 112!'
-          : 'Elk Tax collected! Villager dropped a bonus apple & called 112!',
-        2800
-      );
+      say('Robbed a local! +2 Bonus Apples & Fika Turbo dropped — POLIS alerted!', 2800);
     } else if (scaredAny && stars === 0) {
       say('Your mighty elk bellow startled the locals!', 2000);
     }
@@ -2331,11 +2334,17 @@ const POLICE = (() => {
       const o = officers[i];
       if (!o.leaving) offs.push({ x: o.x, z: o.z, h: o.h, ranger: o.ranger });
     }
+    const vils = [];
+    for (let i = 0; i < villagers.length; i++) {
+      const v = villagers[i];
+      if (!v.taxed) vils.push({ x: v.x, z: v.z });
+    }
     return {
       cars,
       officers: offs,
       heli: heli && !heli.leaving ? { x: heli.x, z: heli.z, spotX: heli.spotX, spotZ: heli.spotZ } : null,
       alarm: carAlarmTimer > 0 && carAlarmPos ? { x: carAlarmPos.x, z: carAlarmPos.z } : null,
+      villagers: vils,
     };
   }
 
@@ -2461,6 +2470,7 @@ const POLICE = (() => {
     draw,
     collide,
     trySanctuary,
+    hasNearbyVillager,
     getMinimapEntities,
     getStats,
   };

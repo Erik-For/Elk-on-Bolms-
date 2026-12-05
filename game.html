@@ -193,7 +193,7 @@ body.touch #touch-ui{display:block}
   <p>Roam Bollstad, its expanded southern hamlet, forest trails, and Lake Bolmen. Eat every apple — or cause mayhem and outrun Ljungby Polis.</p>
   <ul>
     <li><b>Controls:</b> Click locks mouse (<b>Esc</b> unlocks/pauses). WASD move, <b>Shift</b> gallop, <b>Space</b> jump, <b>Left Click / F</b> antler ram, <b>Q</b> bellow.</li>
-    <li><b>Elk Tax (Risk &amp; Reward):</b> Bellow or ram villagers &amp; smash apple crates for <b>bonus apples</b> and <b>Fika Kanelbulle</b> turbo boosts — or ram Volvos to trigger alarms that scare wolves &amp; distract cops!</li>
+    <li><b>Peaceful vs. Outlaw:</b> Forest apples never trigger police — you can forage peacefully. Or rob locals (amber dots on map) with <b>Q / Click / F</b> for a huge shortcut: <b>+2 bonus apples &amp; 14s Fika Turbo</b> (triggers POLIS!).</li>
     <li><b>Escape the POLIS:</b> Dodge their radar vision cones, hide in deep woods (<b>2× faster</b> escape), swim into Lake Bolmen, or slip into the green <b>Viking Stone Sanctuaries</b> to clear stars instantly.</li>
     <li><b>Wild Wolves:</b> Prowl the forests independently of police — gallop, swim, or antler-ram them!</li>
   </ul>
@@ -4742,15 +4742,25 @@ const POLICE = (() => {
     }
   }
 
+  function hasNearbyVillager(x, z, radius = 36) {
+    const r2 = radius * radius;
+    for (let i = 0; i < villagers.length; i++) {
+      if (dist2(villagers[i].x, villagers[i].z, x, z) <= r2) return true;
+    }
+    return false;
+  }
+
   function taxVillager(v) {
     if (!v || v.taxed) return null;
     v.taxed = true;
-    const kind = Math.random() < 0.62 ? 'apple' : 'fika';
-    burst(v.x, v.y + 1.1, v.z, 12, kind === 'fika' ? [0.98, 0.78, 0.25] : [0.95, 0.2, 0.14], 4.8, 0.18, 0.55, 11);
+    burst(v.x, v.y + 1.1, v.z, 16, [0.98, 0.78, 0.25], 5.2, 0.18, 0.6, 11);
     if (cb && typeof cb.onDropLoot === 'function') {
-      cb.onDropLoot(kind, v.x, v.z);
+      // Big outlaw reward: 2 bonus apples + 1 Fika Kanelbulle turbo boost!
+      cb.onDropLoot('apple', v.x + 0.7, v.z + 0.5);
+      cb.onDropLoot('apple', v.x - 0.7, v.z - 0.5);
+      cb.onDropLoot('fika', v.x, v.z + 0.9);
     }
-    return kind;
+    return 'bundle';
   }
 
   // ---------- Prop Launching & Ramming ----------
@@ -4931,11 +4941,9 @@ const POLICE = (() => {
         addHeat(24, 'Elk Tax on a villager!', v.x, v.z, 220);
         hitCount++;
         recordMsg(
-          lootKind === 'fika'
-            ? 'Elk Tax! Villager dropped a Fika Kanelbulle & called 112!'
-            : (lootKind === 'apple'
-                ? 'Elk Tax! Villager dropped a bonus apple & called 112!'
-                : 'Charged a villager! They called 112!'),
+          lootKind
+            ? 'Robbed a local! +2 Bonus Apples & Fika Turbo dropped — POLIS alerted!'
+            : 'Charged a villager! They called 112!',
           4
         );
       }
@@ -5049,12 +5057,7 @@ const POLICE = (() => {
       }
     }
     if (taxedLoot) {
-      say(
-        taxedLoot === 'fika'
-          ? 'Elk Tax collected! Villager dropped a Fika Kanelbulle & called 112!'
-          : 'Elk Tax collected! Villager dropped a bonus apple & called 112!',
-        2800
-      );
+      say('Robbed a local! +2 Bonus Apples & Fika Turbo dropped — POLIS alerted!', 2800);
     } else if (scaredAny && stars === 0) {
       say('Your mighty elk bellow startled the locals!', 2000);
     }
@@ -6440,11 +6443,17 @@ const POLICE = (() => {
       const o = officers[i];
       if (!o.leaving) offs.push({ x: o.x, z: o.z, h: o.h, ranger: o.ranger });
     }
+    const vils = [];
+    for (let i = 0; i < villagers.length; i++) {
+      const v = villagers[i];
+      if (!v.taxed) vils.push({ x: v.x, z: v.z });
+    }
     return {
       cars,
       officers: offs,
       heli: heli && !heli.leaving ? { x: heli.x, z: heli.z, spotX: heli.spotX, spotZ: heli.spotZ } : null,
       alarm: carAlarmTimer > 0 && carAlarmPos ? { x: carAlarmPos.x, z: carAlarmPos.z } : null,
+      villagers: vils,
     };
   }
 
@@ -6570,6 +6579,7 @@ const POLICE = (() => {
     draw,
     collide,
     trySanctuary,
+    hasNearbyVillager,
     getMinimapEntities,
     getStats,
   };
@@ -7533,8 +7543,9 @@ const POLICE = (() => {
       AUDIO.apple();
       ENG.particles.burst(ax, hAt(ax, az) + 1.5, az, 14, [0.92, 0.18, 0.12], 4.5, 0.16, 0.55, 11);
       ENG.particles.burst(ax, hAt(ax, az) + 1.6, az, 6, [0.35, 0.72, 0.22], 3.8, 0.14, 0.5, 9);
-      if (isYard) {
-        POLICE.addHeat(22, 'Private orchard raid!', ax, az);
+      const witnessed = isYard && POLICE.hasNearbyVillager && POLICE.hasNearbyVillager(ax, az, 36);
+      if (witnessed) {
+        POLICE.addHeat(22, 'Caught stealing near a local!', ax, az);
       }
       if (got < APPLE_GOAL) {
         if (stopBtn) stopBtn.classList.add('on');
@@ -7545,9 +7556,9 @@ const POLICE = (() => {
         say('All ' + APPLE_GOAL + ' apples eaten! ' + (typeof window.fmt === 'function' ? window.fmt(runT) : ''), 2600);
         finishAndSave(true);
       } else {
-        const quip = customQuip || (isYard
-          ? ['Stolen garden apple! +Wanted', 'Orchard heist! Delicious!'][got % 2]
-          : ['Mums!', 'Crunch!', 'Sweet Småland apple!', 'Another one!'][got % 4]);
+        const quip = customQuip || (witnessed
+          ? 'Spotted stealing near a local! +Wanted'
+          : (isYard ? 'Sneaky yard apple!' : ['Mums!', 'Crunch!', 'Sweet forest apple!', 'Another one!'][got % 4]));
         say(quip + '  ' + got + ' / ' + APPLE_GOAL, 1700);
       }
     }
@@ -7777,8 +7788,22 @@ const POLICE = (() => {
       mx.stroke();
     }
 
-    // GTA flashing Police Cars, Officers & Helicopter blips + DIRECTIONAL VISION CONES!
+    // Untaxed villagers on radar (warm amber dots — rob them for +2 apples & Fika Turbo!)
     const pe = POLICE.getMinimapEntities();
+    if (pe.villagers) {
+      for (let i = 0; i < pe.villagers.length; i++) {
+        const [vx, vy] = P(pe.villagers[i].x, pe.villagers[i].z);
+        mx.fillStyle = '#fbbf24';
+        mx.strokeStyle = '#3b2400';
+        mx.lineWidth = 1.1;
+        mx.beginPath();
+        mx.arc(vx, vy, mmBig ? 3.8 : 2.8, 0, 7);
+        mx.fill();
+        mx.stroke();
+      }
+    }
+
+    // GTA flashing Police Cars, Officers & Helicopter blips + DIRECTIONAL VISION CONES!
     const flash = Math.floor(T * 6) % 2 === 0;
     const polCol = flash ? '#ff2a2a' : '#2b82ff';
     const coneCol = flash ? 'rgba(255,60,50,0.22)' : 'rgba(50,140,255,0.22)';
