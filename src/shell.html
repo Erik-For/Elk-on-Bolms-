@@ -13,6 +13,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
 .hud-left{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:calc(env(safe-area-inset-left) + 12px);display:flex;flex-direction:column;gap:8px;pointer-events:none;z-index:10}
 .pill-row{display:flex;align-items:center;gap:8px}
 .hud{display:flex;align-items:center;gap:8px;background:var(--red);padding:6px 13px 6px 9px;border-radius:10px;font-weight:700;font-size:17px;box-shadow:0 3px 0 var(--red-d),0 4px 14px #0005;border:2px solid #fff}
+.tm{margin-left:3px;padding-left:9px;border-left:2px solid #ffffff66;font-variant-numeric:tabular-nums}
+#stop{display:none;pointer-events:auto;background:#2f4d2ae8;color:#fff;border:2px solid #fff;border-radius:9px;padding:5px 11px;font:700 13px inherit;box-shadow:0 3px 0 #1a2c17;cursor:pointer;align-self:flex-start}
+#stop.on{display:inline-block}
 .chaos-pill{background:#18211be0;border:2px solid #ffffff44;padding:6px 11px;border-radius:10px;font-weight:700;font-size:14px;color:#ffd24c;box-shadow:0 3px 10px #0005;display:none}
 .chaos-pill.on{display:flex;align-items:center;gap:6px}
 .ap{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff7a6a,#c4160c 60%,#7a0b05);position:relative;flex-shrink:0}
@@ -87,7 +90,20 @@ body.touch #touch-ui{display:block}
 /* Overlays: Intro, Pause, Busted/Wolf/Victory */
 .overlay{position:fixed;inset:0;display:none;place-items:center;background:linear-gradient(#0b1811d8,#08110cee);padding:16px;z-index:30;backdrop-filter:blur(4px);overflow-y:auto}
 .overlay.on{display:grid}
-.card{max-width:460px;width:100%;background:#f6f3ea;color:#1d1d1b;border-radius:16px;padding:24px 24px 20px;border:3px solid #fff;box-shadow:0 14px 48px #000a;position:relative;overflow:hidden}
+.card{max-width:460px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;background:#f6f3ea;color:#1d1d1b;border-radius:16px;padding:24px 24px 20px;border:3px solid #fff;box-shadow:0 14px 48px #000a;position:relative}
+.card h2{font-size:16px;margin:14px 0 6px;color:#2f4d2a}
+.hs{list-style:none;margin:0 0 10px;padding:0;border-top:2px solid #2f4d2a;font-size:14px}
+.hs li{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto auto;gap:8px;align-items:baseline;padding:5px 2px;border-bottom:1px solid #d9d3c3;color:#222}
+.hs .r{font-weight:700;color:var(--red)}.hs .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hs .a{font-weight:700;color:#2f4d2a;white-space:nowrap}.hs .a::after{content:" 🍎";font-size:12px}
+.hs .t{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.hs .d{font-size:12px;color:#666;white-space:nowrap}
+.hs li.me{background:#f7e8c8;border-radius:6px;padding-left:6px;padding-right:6px}
+.hs li.empty{display:block;color:#666;font-style:italic;padding:8px 2px}
+.save-row{display:flex;gap:8px;margin:10px 0 6px}
+.save-row input{flex:1;min-width:0;height:44px;border:2px solid #c9c2b0;border-radius:10px;padding:0 12px;font:600 15px inherit;color:#1d1d1b;background:#fff;user-select:text;-webkit-user-select:text}
+.save-row button{height:44px;padding:0 16px;border:0;border-radius:10px;background:#2f4d2a;color:#fff;font:700 15px inherit;box-shadow:0 3px 0 #1a2c17;cursor:pointer}
+.where{font-size:12px;color:#666;margin:4px 0 10px}
 .card::before{content:"";position:absolute;inset:0 0 auto 0;height:10px;background:var(--red)}
 .card.busted::before{background:linear-gradient(90deg,#e02820 50%,#1d6cf0 50%)}
 .card.wolf::before{background:linear-gradient(90deg,#7a1616,#c74a1a)}
@@ -119,13 +135,14 @@ body.touch #touch-ui{display:block}
 
 <div class="hud-left">
   <div class="pill-row">
-    <div class="hud"><span class="ap"></span><span><span id="cnt">0</span> / <span id="tot">31</span></span></div>
+    <div class="hud"><span class="ap"></span><span><span id="cnt">0</span> / <span id="tot">25</span></span><span class="tm" id="tm">0:00</span></div>
     <div class="chaos-pill" id="chaos-pill"><span>CHAOS</span><span id="chaos-val">0</span></div>
   </div>
   <div class="bars">
     <div class="bar-wrap" title="Health"><div class="bar-fill" id="hp-bar"></div></div>
     <div class="bar-wrap" title="Stamina"><div class="bar-fill" id="stam-bar"></div></div>
   </div>
+  <button id="stop" type="button">Stop &amp; save</button>
 </div>
 
 <div class="hud-right">
@@ -169,6 +186,9 @@ body.touch #touch-ui{display:block}
     <li><b>Beware Wolves:</b> wild grey wolves prowl the deep woods independently of police. Outrun, swim, or ram them!</li>
   </ul>
   <button class="cta" id="go" disabled>Loading Bolmsö…</button>
+  <h2>High scores</h2>
+  <ol class="hs" id="hs"></ol>
+  <p class="where"></p>
   <p class="src">Bollstad Hjärtstorp 2 &amp; Southern Crossroads · 384 × 784 m</p>
 </div></div>
 
@@ -178,18 +198,32 @@ body.touch #touch-ui{display:block}
   <div class="row-ctrl"><span>Mouse Sensitivity</span><input id="sens" type="range" min="0.4" max="2.4" step="0.1" value="1.0"><span id="sens-v">1.0×</span></div>
   <div class="row-ctrl"><span>Sound Effects &amp; Sirens</span><button class="cta sec" id="mute-btn" style="width:auto;padding:0 16px;margin:0">Sound: ON</button></div>
   <button class="cta" id="resume">Resume &amp; Lock Cursor</button>
+  <button class="cta sec" id="stop-pause" style="display:none;background:#2f4d2a;box-shadow:0 4px 0 #1a2c17">Stop &amp; Save Score</button>
   <button class="cta sec" id="restart-p">Restart Run</button>
+</div></div>
+
+<div id="win" class="overlay"><div class="card win">
+  <h1 id="wh">All apples eaten!</h1>
+  <p>Apples: <b id="wa">0</b> · Time: <b id="wt">0:00.0</b></p>
+  <div id="saveBox">
+    <div class="save-row"><input id="nm" maxlength="16" placeholder="Your elk name…"><button id="save" type="button">Save</button></div>
+  </div>
+  <h2>High scores</h2>
+  <ol class="hs" id="hs2"></ol>
+  <p class="where"></p>
+  <button class="cta" id="again">Play Again</button>
 </div></div>
 
 <div id="end" class="overlay"><div class="card" id="end-card">
   <h1 id="end-title">BUSTED</h1>
   <p id="end-sub">Ljungby Polis caught the rogue elk of Bolmsö.</p>
   <div class="stats-grid">
-    <div class="stat-box"><div class="v" id="st-apples">0 / 31</div><div class="k">Apples Eaten</div></div>
+    <div class="stat-box"><div class="v" id="st-apples">0 / 25</div><div class="k">Apples Eaten</div></div>
     <div class="stat-box"><div class="v" id="st-chaos">0</div><div class="k">Chaos Score</div></div>
     <div class="stat-box"><div class="v" id="st-stars">0 ★</div><div class="k">Peak Wanted</div></div>
     <div class="stat-box"><div class="v" id="st-smashed">0</div><div class="k">Props Smashed</div></div>
   </div>
+  <button class="cta sec" id="end-save" style="display:none;background:#2f4d2a;box-shadow:0 4px 0 #1a2c17">Save Score to Leaderboard</button>
   <button class="cta" id="play-again">Play Again</button>
 </div></div>
 
@@ -197,6 +231,9 @@ body.touch #touch-ui{display:block}
 <script>window.onerror=(m,s,l)=>{if(document.getElementById('err').dataset.nogl)return true;document.getElementById('err').textContent='Error: '+m+' (line '+l+')'};</script>
 <script>
 /*WORLD*/
+</script>
+<script>
+/*SCORES*/
 </script>
 <script>
 /*GAME*/

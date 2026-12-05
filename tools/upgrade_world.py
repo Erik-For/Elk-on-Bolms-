@@ -613,12 +613,7 @@ def main():
                 if len(foliage["reeds"]) >= 380:
                     break
 
-    # --- 7. Expand Apples (25 original + 7 southern apples = 32; mark yard apples!) ---
-    apples = []
-    for ax, az in orig["apples"]:
-        is_yard = 1 if near_building(ax, az, 16.0) else 0
-        apples.append([ax, az, is_yard])
-
+    # --- 7. Distribute 25 Apples across full expanded map (compatible with Supabase 1..25 check!) ---
     south_apple_candidates = [
         [-14.0, 492.0, 1],   # By Bolmsö Lanthandel!
         [82.0, 492.0, 1],    # Southern orchard
@@ -628,9 +623,17 @@ def main():
         [-62.0, 538.0, 0],   # By the southern forest pond
         [208.0, 502.0, 1],   # Far southeast farm meadow
     ]
-    for ax, az, iy in south_apple_candidates:
-        if h_at(ax, az) > 0.25:
-            apples.append([ax, az, iy])
+    south_apples = [[ax, az, iy] for ax, az, iy in south_apple_candidates if h_at(ax, az) > 0.25]
+    # Keep evenly distributed original apples so total is exactly 25
+    orig_keep = max(1, 25 - len(south_apples))
+    orig_sorted = sorted(orig["apples"], key=lambda p: (p[1], p[0]))
+    apples = []
+    for k in range(orig_keep):
+        idx = int(round(k * (len(orig_sorted) - 1) / max(1, orig_keep - 1)))
+        ax, az = orig_sorted[idx]
+        is_yard = 1 if near_building(ax, az, 16.0) else 0
+        apples.append([ax, az, is_yard])
+    apples.extend(south_apples)
 
     # --- 8. Destructible Props & Parked Swedish Cars & Villagers ---
     props = []

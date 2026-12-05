@@ -311,7 +311,11 @@
 
   // ---------- Game State & Elk ----------
   let started = false, paused = false, ended = false;
-  let got = 0;
+  let got = 0, runT = 0, lastSec = -1;
+  const tmEl = document.getElementById('tm');
+  const stopBtn = document.getElementById('stop');
+  const stopPauseBtn = document.getElementById('stop-pause');
+  const endSaveBtn = document.getElementById('end-save');
   let mouseSens = 1.0;
   let isLocked = false;
   let mmBig = false;
@@ -350,7 +354,30 @@
     document.getElementById('st-smashed').textContent = st.smashed + st.carsRammed;
     arrestBox.classList.remove('on');
     wolfWarn.classList.remove('on');
+    if (stopBtn) stopBtn.classList.remove('on');
+    if (stopPauseBtn) stopPauseBtn.style.display = 'none';
+    if (endSaveBtn) endSaveBtn.style.display = got > 0 && typeof window.showWin === 'function' ? 'block' : 'none';
     endOv.classList.add('on');
+  }
+
+  function finishAndSave(allDone) {
+    if (ended || !got) return;
+    ended = true;
+    paused = false;
+    if (document.pointerLockElement === cv && document.exitPointerLock) {
+      document.exitPointerLock();
+    }
+    pauseOv.classList.remove('on');
+    endOv.classList.remove('on');
+    if (stopBtn) stopBtn.classList.remove('on');
+    if (stopPauseBtn) stopPauseBtn.style.display = 'none';
+    arrestBox.classList.remove('on');
+    wolfWarn.classList.remove('on');
+    if (typeof window.showWin === 'function') {
+      window.showWin(Math.max(runT, got + 0.5), got, allDone);
+    } else {
+      showEndScreen('win', allDone ? 'BOLMSÖ CHAMPION!' : 'RUN SAVED', 'Apples eaten: ' + got + ' / ' + APPLES.length);
+    }
   }
 
   POLICE.init(Wd, models, hAt, BLD, collideTrees, ENG, AUDIO, {
@@ -386,6 +413,15 @@
     ended = false;
     paused = false;
     got = 0;
+    runT = 0;
+    lastSec = -1;
+    if (tmEl) tmEl.textContent = '0:00';
+    if (stopBtn) stopBtn.classList.remove('on');
+    if (stopPauseBtn) stopPauseBtn.style.display = 'none';
+    const winOv = document.getElementById('win');
+    if (winOv) winOv.classList.remove('on');
+    const saveBox = document.getElementById('saveBox');
+    if (saveBox) saveBox.style.display = '';
     cntEl.textContent = '0';
     chaosVal.textContent = '0';
     chaosPill.classList.remove('on');
@@ -605,6 +641,19 @@
   });
   document.getElementById('restart-p').addEventListener('click', () => { AUDIO.init(); resetGame(true); });
   document.getElementById('play-again').addEventListener('click', () => { AUDIO.init(); resetGame(true); });
+  if (stopBtn) {
+    stopBtn.addEventListener('pointerdown', e => e.stopPropagation());
+    stopBtn.addEventListener('click', e => { e.stopPropagation(); finishAndSave(false); });
+  }
+  if (stopPauseBtn) {
+    stopPauseBtn.addEventListener('click', () => finishAndSave(false));
+  }
+  if (endSaveBtn) {
+    endSaveBtn.addEventListener('click', () => {
+      endOv.classList.remove('on');
+      if (typeof window.showWin === 'function') window.showWin(Math.max(runT, got + 0.5), got, false);
+    });
+  }
 
   const sensIn = document.getElementById('sens');
   const sensV = document.getElementById('sens-v');
@@ -844,9 +893,14 @@
         if (a.yard) {
           POLICE.addHeat(14, 'Private orchard raid!', a.x, a.z);
         }
+        if (got < APPLES.length) {
+          if (stopBtn) stopBtn.classList.add('on');
+          if (stopPauseBtn) stopPauseBtn.style.display = 'block';
+        }
         if (got === APPLES.length) {
           AUDIO.victory();
-          showEndScreen('win', 'BOLMSÖ CHAMPION!', 'You ate every single apple across Bollstad and the southern meadows!');
+          say('All apples eaten! ' + (typeof window.fmt === 'function' ? window.fmt(runT) : ''), 2600);
+          finishAndSave(true);
         } else {
           const quip = a.yard
             ? ['Stolen garden apple! +Wanted', 'Orchard heist! Delicious!'][got % 2]
@@ -1082,6 +1136,12 @@
 
     if (started && !paused && !ended) {
       move(dt);
+      runT += dt;
+      const sc = Math.floor(runT);
+      if (sc !== lastSec) {
+        lastSec = sc;
+        if (tmEl) tmEl.textContent = Math.floor(sc / 60) + ':' + String(sc % 60).padStart(2, '0');
+      }
       lastPolState = POLICE.update(dt, elk, eye);
       elk.tranqSlow = lastPolState.tranqSlow ?? 1;
       const wRes = WOLVES.update(dt, elk, eye);
@@ -1243,6 +1303,7 @@
 
   // Debug hooks
   window.__elk = elk;
+  window.__apples = APPLES;
   window.__police = POLICE;
   window.__wolves = WOLVES;
   window.__start = () => {
