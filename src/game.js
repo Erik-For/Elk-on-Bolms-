@@ -191,6 +191,7 @@ cv.addEventListener('pointermove',e=>{if(joy&&e.pointerId===joy.id){let dx=e.cli
 const up=e=>{if(joy&&e.pointerId===joy.id){joy=null;jx=jz=0;jb.style.display='none'}if(drag&&e.pointerId===drag.id)drag=null};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{camDist=Math.max(4,Math.min(30,camDist*(1+e.deltaY*.001)));e.preventDefault()},{passive:false});
+document.getElementById('stop').addEventListener('click',e=>{e.stopPropagation();if(won||!got)return;won=true;document.getElementById('stop').classList.remove('on');showWin(runT,got,false)});
 document.getElementById('jump').addEventListener('pointerdown',e=>{e.stopPropagation();jump()});
 document.getElementById('zoom').addEventListener('pointerdown',e=>{e.stopPropagation();camDist=camDist>12?7:camDist>8?16:10});
 
@@ -222,8 +223,8 @@ function move(dt){let ix=jx,iz=jz;if(K.KeyW||K.ArrowUp)iz=1;if(K.KeyS||K.ArrowDo
  elk.vy-=16*dt;elk.y+=elk.vy*dt;if(elk.y<=base){elk.y=base;elk.vy=0}
  elk.ph+=dt*(elk.sp<5?elk.sp*2.1:6+elk.sp*.75);elk.idle=elk.sp<.3?elk.idle+dt:0;
  if(ml>.01&&!drag&&performance.now()-lastDrag>1500&&elk.sp>1){let d=elk.h+Math.PI-camYaw;d=Math.atan2(Math.sin(d),Math.cos(d));camYaw+=d*Math.min(1,dt*1.4)}
- for(const a of APPLES)if(!a.got&&Math.hypot(a.x-elk.x,a.z-elk.z)<2.4){a.got=true;got++;cnt.textContent=got;
-  if(got===APPLES.length){won=true;say('All apples eaten! '+fmt(runT),3000);setTimeout(()=>showWin(runT),1600)}else say(['Mums!','Crunch!','Delicious apple','Another one!'][got%4]+'  '+got+' / '+APPLES.length,1400)}}
+ for(const a of APPLES)if(!a.got&&Math.hypot(a.x-elk.x,a.z-elk.z)<2.4){a.got=true;got++;cnt.textContent=got;if(got<APPLES.length)document.getElementById('stop').classList.add('on');
+  if(got===APPLES.length){won=true;say('All apples eaten! '+fmt(runT),3000);document.getElementById('stop').classList.remove('on');setTimeout(()=>showWin(runT,got,true),1600)}else say(['Mums!','Crunch!','Delicious apple','Another one!'][got%4]+'  '+got+' / '+APPLES.length,1400)}}
 function drawElk(){const gallop=elk.sp>6,a=Math.min(1,elk.sp/4);const bob=gallop?Math.abs(Math.sin(elk.ph))*.12:Math.sin(elk.ph*2)*.03*a;
  const pitch=gallop?Math.sin(elk.ph)*.05:0;const E=M4.ch(M4.T(elk.x,elk.y+bob,elk.z),M4.RY(elk.h),M4.RX(pitch));
  draw(body,E);const graze=Math.min(1,Math.max(0,elk.idle-3)*.6);const hp=-.15+graze*1.15+Math.sin(elk.ph*2)*.05*a+Math.sin(performance.now()*.002)*.03;

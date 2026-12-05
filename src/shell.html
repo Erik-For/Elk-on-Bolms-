@@ -38,9 +38,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:16px/1.
 .card{max-height:calc(100dvh - 40px);overflow:auto}
 .card h2{font-size:17px;margin:14px 0 6px;color:#2f4d2a}
 .hs{list-style:none;margin:0 0 14px;padding:0;border-top:2px solid #2f4d2a;font-size:15px}
-.hs li{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:10px;align-items:baseline;padding:6px 2px;border-bottom:1px solid #d9d3c3}
+.hs li{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto auto;gap:10px;align-items:baseline;padding:6px 2px;border-bottom:1px solid #d9d3c3}
 .hs .r{font-weight:700;color:var(--red)}.hs .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hs .t{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}.hs .d{color:#777;font-size:13px;white-space:nowrap}
+.hs .a{font-weight:700;white-space:nowrap;display:flex;align-items:center;gap:4px}.hs .a::before{content:"";width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff7a6a,#c4160c 60%,#7a0b05)}
 .hs li.me{background:#f2dcc0}.hs .empty{display:block;color:#666;border:0;padding:8px 0}
 .ov{position:fixed;inset:0;display:none;place-items:center;background:#0b1a10cc;padding:20px}
 .ov.on{display:grid}
@@ -48,6 +49,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:16px/1.
 #nm{width:100%;height:48px;font:500 16px Rubik,sans-serif;padding:0 12px;border:2px solid #2f4d2a;border-radius:10px;margin-bottom:10px;background:#fff;color:#1d1d1b;user-select:text;-webkit-user-select:text}
 .pb{width:100%;height:50px;border:0;border-radius:12px;background:var(--red);color:#fff;font:700 17px Rubik,sans-serif;box-shadow:0 4px 0 #6b170f;margin-bottom:10px}
 .pb.alt{background:#2f4d2a;box-shadow:0 4px 0 #1a2c17}
+#stop{position:fixed;top:calc(env(safe-area-inset-top) + 62px);left:calc(env(safe-area-inset-left) + 10px);display:none;height:38px;padding:0 14px;border-radius:19px;border:2px solid #fff;background:#2f4d2a;color:#fff;font:700 14px Rubik,sans-serif;box-shadow:0 3px 0 #1a2c17}
+#stop.on{display:block}
 #err{position:fixed;bottom:0;left:0;right:0;color:#fff;background:#a00;font-size:13px;padding:4px;display:none}
 #err:not(:empty){display:block}
 </style></head><body>
@@ -55,6 +58,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:16px/1.
 <div class="hud"><span class="ap"></span><span><span id="cnt">0</span> / <span id="tot">25</span></span><span class="tm" id="tm">0:00</span></div>
 <canvas id="mm" width="340" height="550"></canvas>
 <div id="joy"><div id="knob"></div></div>
+<button id="stop">Stop &amp; save</button>
 <button class="btn" id="zoom">Zoom</button>
 <button class="btn" id="jump">Jump</button>
 <div class="hint">Drag left side to run · drag right side to look</div>
@@ -68,14 +72,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:16px/1.
 <li><b>Swim:</b> wade into the lake. Elks are good swimmers.</li>
 <li>Keyboard: WASD or arrows, Shift to gallop, Space to jump.</li>
 </ul>
-<h2>Fastest elks · all 25 apples</h2><ol class="hs" id="hs"></ol><p class="src where" style="margin-top:-8px"></p>
+<h2>High scores</h2><ol class="hs" id="hs"></ol><p class="src where" style="margin-top:-8px"></p>
 <button id="go" disabled>Loading the island…</button>
 <p class="src">World traced from your satellite screenshot: about 380 × 620 m around the pin.</p>
 </div></div>
 <div class="ov" id="win"><div class="card">
-<h1>All apples eaten!</h1><p>Your time</p><div class="big" id="wt">0:00</div>
+<h1 id="wh">All apples eaten!</h1><p>Apples and time</p><div class="big"><span id="wa">25</span> <span style="font-size:24px">apples ·</span> <span id="wt">0:00</span></div>
 <div id="saveBox"><input id="nm" maxlength="16" placeholder="Your name" autocomplete="off" enterkeyhint="done"><button class="pb" id="save">Save to high scores</button></div>
-<h2>Fastest elks</h2><ol class="hs" id="hs2"></ol>
+<h2>High scores</h2><ol class="hs" id="hs2"></ol>
 <button class="pb alt" id="again">Run again</button>
 <p class="src where">Scores are saved on this device.</p>
 </div></div>

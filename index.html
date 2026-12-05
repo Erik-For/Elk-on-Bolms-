@@ -38,9 +38,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:16px/1.
 .card{max-height:calc(100dvh - 40px);overflow:auto}
 .card h2{font-size:17px;margin:14px 0 6px;color:#2f4d2a}
 .hs{list-style:none;margin:0 0 14px;padding:0;border-top:2px solid #2f4d2a;font-size:15px}
-.hs li{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:10px;align-items:baseline;padding:6px 2px;border-bottom:1px solid #d9d3c3}
+.hs li{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto auto;gap:10px;align-items:baseline;padding:6px 2px;border-bottom:1px solid #d9d3c3}
 .hs .r{font-weight:700;color:var(--red)}.hs .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hs .t{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}.hs .d{color:#777;font-size:13px;white-space:nowrap}
+.hs .a{font-weight:700;white-space:nowrap;display:flex;align-items:center;gap:4px}.hs .a::before{content:"";width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff7a6a,#c4160c 60%,#7a0b05)}
 .hs li.me{background:#f2dcc0}.hs .empty{display:block;color:#666;border:0;padding:8px 0}
 .ov{position:fixed;inset:0;display:none;place-items:center;background:#0b1a10cc;padding:20px}
 .ov.on{display:grid}
@@ -48,6 +49,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:16px/1.
 #nm{width:100%;height:48px;font:500 16px Rubik,sans-serif;padding:0 12px;border:2px solid #2f4d2a;border-radius:10px;margin-bottom:10px;background:#fff;color:#1d1d1b;user-select:text;-webkit-user-select:text}
 .pb{width:100%;height:50px;border:0;border-radius:12px;background:var(--red);color:#fff;font:700 17px Rubik,sans-serif;box-shadow:0 4px 0 #6b170f;margin-bottom:10px}
 .pb.alt{background:#2f4d2a;box-shadow:0 4px 0 #1a2c17}
+#stop{position:fixed;top:calc(env(safe-area-inset-top) + 62px);left:calc(env(safe-area-inset-left) + 10px);display:none;height:38px;padding:0 14px;border-radius:19px;border:2px solid #fff;background:#2f4d2a;color:#fff;font:700 14px Rubik,sans-serif;box-shadow:0 3px 0 #1a2c17}
+#stop.on{display:block}
 #err{position:fixed;bottom:0;left:0;right:0;color:#fff;background:#a00;font-size:13px;padding:4px;display:none}
 #err:not(:empty){display:block}
 </style></head><body>
@@ -55,6 +58,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:16px/1.
 <div class="hud"><span class="ap"></span><span><span id="cnt">0</span> / <span id="tot">25</span></span><span class="tm" id="tm">0:00</span></div>
 <canvas id="mm" width="340" height="550"></canvas>
 <div id="joy"><div id="knob"></div></div>
+<button id="stop">Stop &amp; save</button>
 <button class="btn" id="zoom">Zoom</button>
 <button class="btn" id="jump">Jump</button>
 <div class="hint">Drag left side to run · drag right side to look</div>
@@ -68,14 +72,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:16px/1.
 <li><b>Swim:</b> wade into the lake. Elks are good swimmers.</li>
 <li>Keyboard: WASD or arrows, Shift to gallop, Space to jump.</li>
 </ul>
-<h2>Fastest elks · all 25 apples</h2><ol class="hs" id="hs"></ol><p class="src where" style="margin-top:-8px"></p>
+<h2>High scores</h2><ol class="hs" id="hs"></ol><p class="src where" style="margin-top:-8px"></p>
 <button id="go" disabled>Loading the island…</button>
 <p class="src">World traced from your satellite screenshot: about 380 × 620 m around the pin.</p>
 </div></div>
 <div class="ov" id="win"><div class="card">
-<h1>All apples eaten!</h1><p>Your time</p><div class="big" id="wt">0:00</div>
+<h1 id="wh">All apples eaten!</h1><p>Apples and time</p><div class="big"><span id="wa">25</span> <span style="font-size:24px">apples ·</span> <span id="wt">0:00</span></div>
 <div id="saveBox"><input id="nm" maxlength="16" placeholder="Your name" autocomplete="off" enterkeyhint="done"><button class="pb" id="save">Save to high scores</button></div>
-<h2>Fastest elks</h2><ol class="hs" id="hs2"></ol>
+<h2>High scores</h2><ol class="hs" id="hs2"></ol>
 <button class="pb alt" id="again">Run again</button>
 <p class="src where">Scores are saved on this device.</p>
 </div></div>
@@ -84,26 +88,30 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:16px/1.
 <script>
 {
 const fmt=t=>{const m=Math.floor(t/60),x=t-m*60;return m+':'+(x<10?'0':'')+x.toFixed(1)};
-// Shared high scores: fill in your Supabase project URL and anon (public) key. Empty = scores stay on this device.
+// Shared high scores in Supabase. Empty URL = scores stay on this device.
 const SB_URL='https://dbakfblsqnhuffpcrgpo.supabase.co',SB_KEY='sb_publishable_vjinkX8sbCxNylaPov28OA_aWorLdI5';
 const SBH={apikey:SB_KEY,'Content-Type':'application/json'};if(SB_KEY.startsWith('eyJ'))SBH.Authorization='Bearer '+SB_KEY;
-function loadLocal(){try{return JSON.parse(localStorage.getItem('elkHS')||'[]')}catch(e){return[]}}
+// Ranking: most apples first, then fastest time
+const rank=(a,b)=>(b.a-a.a)||(a.t-b.t);
+function loadLocal(){try{return JSON.parse(localStorage.getItem('elkHS')||'[]').map(r=>({...r,a:r.a||25})).sort(rank)}catch(e){return[]}}
 const dstr=d=>d.getDate()+'/'+(d.getMonth()+1)+' '+d.getFullYear();
 let online=false;
-async function getScores(){if(SB_URL){try{const r=await fetch(SB_URL+'/rest/v1/scores?select=name,time_s,created_at&order=time_s.asc&limit=10',{headers:SBH});
-  if(r.ok){online=true;return(await r.json()).map(x=>({n:x.name,t:x.time_s,d:dstr(new Date(x.created_at))}))}}catch(e){}}
+async function getScores(){if(SB_URL){try{const r=await fetch(SB_URL+'/rest/v1/scores?select=name,apples,time_s,created_at&order=apples.desc,time_s.asc&limit=10',{headers:SBH});
+  if(r.ok){online=true;return(await r.json()).map(x=>({n:x.name,a:x.apples,t:x.time_s,d:dstr(new Date(x.created_at))}))}}catch(e){}}
  online=false;return loadLocal()}
 async function renderHS(el,me){el.textContent='';const w=document.createElement('li');w.className='empty';w.textContent='Loading scores…';el.append(w);
- const L=await getScores();el.textContent='';const note=document.querySelectorAll('.where');note.forEach(n=>n.textContent=online?'Shared high scores for everyone.':'Scores are saved on this device.');
- if(!L.length){const li=document.createElement('li');li.className='empty';li.textContent='No runs yet. Be the first elk to eat all 25 apples.';el.append(li);return}
- let marked=false;L.slice(0,10).forEach((r,i)=>{const li=document.createElement('li');if(me&&!marked&&r.n===me.n&&Math.abs(r.t-me.t)<.05){li.className='me';marked=true}
-  [['r',i+1],['n',r.n],['t',fmt(r.t)],['d',r.d]].forEach(([c,v])=>{const sp=document.createElement('span');sp.className=c;sp.textContent=v;li.append(sp)});el.append(li)})}
+ const L=await getScores();el.textContent='';document.querySelectorAll('.where').forEach(n=>n.textContent=online?'Shared high scores for everyone. Most apples wins, then fastest time.':'Scores are saved on this device. Most apples wins, then fastest time.');
+ if(!L.length){const li=document.createElement('li');li.className='empty';li.textContent='No runs yet. Eat a few apples and be the first on the board.';el.append(li);return}
+ let marked=false;L.slice(0,10).forEach((r,i)=>{const li=document.createElement('li');if(me&&!marked&&r.n===me.n&&r.a===me.a&&Math.abs(r.t-me.t)<.05){li.className='me';marked=true}
+  [['r',i+1],['n',r.n],['a',r.a],['t',fmt(r.t)],['d',r.d]].forEach(([c,v])=>{const sp=document.createElement('span');sp.className=c;sp.textContent=v;li.append(sp)});el.append(li)})}
 renderHS(document.getElementById('hs'));
-function showWin(t){document.getElementById('wt').textContent=fmt(t);const nm=document.getElementById('nm');try{nm.value=localStorage.getItem('elkName')||''}catch(e){}
+function showWin(t,a,all){document.getElementById('wh').textContent=all?'All apples eaten!':'Run over';
+ document.getElementById('wa').textContent=a;document.getElementById('wt').textContent=fmt(t);
+ const nm=document.getElementById('nm');try{nm.value=localStorage.getItem('elkName')||''}catch(e){}
  renderHS(document.getElementById('hs2'));document.getElementById('win').classList.add('on');let busy=false;
- const save=async()=>{if(busy)return;busy=true;const n=(nm.value.trim()||'Anonymous elk').slice(0,16);const rec={n,t:Math.round(t*10)/10,d:dstr(new Date())};
-  const L=loadLocal();L.push(rec);L.sort((a,b)=>a.t-b.t);try{localStorage.setItem('elkHS',JSON.stringify(L.slice(0,10)));localStorage.setItem('elkName',n)}catch(e){}
-  if(SB_URL){try{await fetch(SB_URL+'/rest/v1/scores',{method:'POST',headers:{...SBH,Prefer:'return=minimal'},body:JSON.stringify({name:n,time_s:rec.t})})}catch(e){}}
+ const save=async()=>{if(busy)return;busy=true;const n=(nm.value.trim()||'Anonymous elk').slice(0,16);const rec={n,a,t:Math.round(t*10)/10,d:dstr(new Date())};
+  const L=loadLocal();L.push(rec);L.sort(rank);try{localStorage.setItem('elkHS',JSON.stringify(L.slice(0,10)));localStorage.setItem('elkName',n)}catch(e){}
+  if(SB_URL){try{await fetch(SB_URL+'/rest/v1/scores',{method:'POST',headers:{...SBH,Prefer:'return=minimal'},body:JSON.stringify({name:n,apples:a,time_s:rec.t})})}catch(e){}}
   document.getElementById('saveBox').style.display='none';renderHS(document.getElementById('hs2'),rec)};
  document.getElementById('save').onclick=save;nm.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')save()};nm.onkeyup=e=>e.stopPropagation()}
 document.getElementById('again').addEventListener('click',()=>location.reload());
@@ -310,6 +318,7 @@ cv.addEventListener('pointermove',e=>{if(joy&&e.pointerId===joy.id){let dx=e.cli
 const up=e=>{if(joy&&e.pointerId===joy.id){joy=null;jx=jz=0;jb.style.display='none'}if(drag&&e.pointerId===drag.id)drag=null};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{camDist=Math.max(4,Math.min(30,camDist*(1+e.deltaY*.001)));e.preventDefault()},{passive:false});
+document.getElementById('stop').addEventListener('click',e=>{e.stopPropagation();if(won||!got)return;won=true;document.getElementById('stop').classList.remove('on');showWin(runT,got,false)});
 document.getElementById('jump').addEventListener('pointerdown',e=>{e.stopPropagation();jump()});
 document.getElementById('zoom').addEventListener('pointerdown',e=>{e.stopPropagation();camDist=camDist>12?7:camDist>8?16:10});
 
@@ -341,8 +350,8 @@ function move(dt){let ix=jx,iz=jz;if(K.KeyW||K.ArrowUp)iz=1;if(K.KeyS||K.ArrowDo
  elk.vy-=16*dt;elk.y+=elk.vy*dt;if(elk.y<=base){elk.y=base;elk.vy=0}
  elk.ph+=dt*(elk.sp<5?elk.sp*2.1:6+elk.sp*.75);elk.idle=elk.sp<.3?elk.idle+dt:0;
  if(ml>.01&&!drag&&performance.now()-lastDrag>1500&&elk.sp>1){let d=elk.h+Math.PI-camYaw;d=Math.atan2(Math.sin(d),Math.cos(d));camYaw+=d*Math.min(1,dt*1.4)}
- for(const a of APPLES)if(!a.got&&Math.hypot(a.x-elk.x,a.z-elk.z)<2.4){a.got=true;got++;cnt.textContent=got;
-  if(got===APPLES.length){won=true;say('All apples eaten! '+fmt(runT),3000);setTimeout(()=>showWin(runT),1600)}else say(['Mums!','Crunch!','Delicious apple','Another one!'][got%4]+'  '+got+' / '+APPLES.length,1400)}}
+ for(const a of APPLES)if(!a.got&&Math.hypot(a.x-elk.x,a.z-elk.z)<2.4){a.got=true;got++;cnt.textContent=got;if(got<APPLES.length)document.getElementById('stop').classList.add('on');
+  if(got===APPLES.length){won=true;say('All apples eaten! '+fmt(runT),3000);document.getElementById('stop').classList.remove('on');setTimeout(()=>showWin(runT,got,true),1600)}else say(['Mums!','Crunch!','Delicious apple','Another one!'][got%4]+'  '+got+' / '+APPLES.length,1400)}}
 function drawElk(){const gallop=elk.sp>6,a=Math.min(1,elk.sp/4);const bob=gallop?Math.abs(Math.sin(elk.ph))*.12:Math.sin(elk.ph*2)*.03*a;
  const pitch=gallop?Math.sin(elk.ph)*.05:0;const E=M4.ch(M4.T(elk.x,elk.y+bob,elk.z),M4.RY(elk.h),M4.RX(pitch));
  draw(body,E);const graze=Math.min(1,Math.max(0,elk.idle-3)*.6);const hp=-.15+graze*1.15+Math.sin(elk.ph*2)*.05*a+Math.sin(performance.now()*.002)*.03;
