@@ -171,6 +171,7 @@ The people living around the start, as the owner described them. Their exact act
 ### Minigame: bird watching with Urban
 - If you go onto the **terrace** of the start house and **walk through its door**, you come into a **room filled with cameras, binoculars and bird-watching tubes (spotting scopes)**.
 - You can **bring them out on the terrace** and play a minigame where you **compete against Urban in identifying birds through the binoculars**.
+- The birds should **look realistically like the real species** (real photographs are fine).
 
 ### People feel alive
 - People who are standing around should not look stiff: they get small idle animations, like shifting their weight, looking around, waving at the elk and stepping back when it comes too close.

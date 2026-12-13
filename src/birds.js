@@ -5,23 +5,23 @@ const BIRDS = (() => {
   // ---------- species: drawn from parameters as a side-view SVG ----------
   // t: swim / stand / fly; c: colours; diff: 1 easy .. 3 hard (Urban is slower and less sure on hard ones)
   const SP = [
-    { n: 'Knölsvan', t: 'swim', s: 1.25, body: '#f4f4f0', back: '#e8e8e2', head: '#f4f4f0', neck: 1.5, curve: 1, beak: '#e8742a', knob: '#111', bl: 1.0, diff: 1 },
-    { n: 'Sångsvan', t: 'swim', s: 1.25, body: '#f6f6f2', back: '#ececE6', head: '#f6f6f2', neck: 1.55, curve: 0, beak: '#f2d21c', beakTip: '#111', bl: 1.15, diff: 3 },
-    { n: 'Gräsand', t: 'swim', s: 0.8, body: '#b9b6ad', back: '#8a8070', head: '#1f6b3a', breast: '#7a4a32', collar: '#fff', beak: '#e8c430', bl: 0.8, tail: '#222', diff: 1 },
-    { n: 'Knipa', t: 'swim', s: 0.72, body: '#f2f2f0', back: '#1a1a1a', head: '#16301f', cheek: '#fff', beak: '#222', bl: 0.5, headBig: 1.25, eye: '#f2d21c', diff: 2 },
-    { n: 'Storskrake', t: 'swim', s: 0.9, body: '#f4ece4', back: '#1a1a1a', head: '#173426', beak: '#c8281e', bl: 1.0, thin: 1, diff: 2 },
-    { n: 'Storlom', t: 'swim', s: 1.05, body: '#1f1f1f', back: '#141414', head: '#6d7177', throat: '#111', stripes: 1, checks: 1, beak: '#1a1a1a', bl: 1.1, low: 1, eye: '#b01010', diff: 2 },
-    { n: 'Skäggdopping', t: 'swim', s: 0.75, body: '#b5a690', back: '#5d5248', head: '#fff', frill: '#d06a1e', crest: '#1a1a1a', beak: '#d89a9a', bl: 0.85, neck: 1.2, eye: '#d01010', diff: 2 },
-    { n: 'Sothöna', t: 'swim', s: 0.62, body: '#1c1c1e', back: '#151517', head: '#121214', beak: '#f2f2f0', shield: '#fff', bl: 0.5, eye: '#c01010', diff: 1 },
-    { n: 'Kanadagås', t: 'swim', s: 1.05, body: '#8a7560', back: '#6a5848', head: '#111', neckCol: '#111', chin: '#fff', breast: '#c9bba5', beak: '#111', bl: 0.75, neck: 1.35, diff: 1 },
-    { n: 'Gråhäger', t: 'stand', s: 1.2, body: '#9ea4aa', back: '#7d838a', head: '#f2f2f2', crest: '#111', beak: '#e6c22c', bl: 1.5, neck: 1.6, legs: '#c9a24a', legLen: 1.6, diff: 1 },
-    { n: 'Strandskata', t: 'stand', s: 0.8, body: '#fafafa', back: '#111', head: '#111', breast: '#111', beak: '#ea5a1a', bl: 1.35, legs: '#e89aa0', legLen: 0.8, eye: '#c01010', diff: 1 },
-    { n: 'Tofsvipa', t: 'stand', s: 0.75, body: '#fafafa', back: '#244a3a', head: '#111', breast: '#111', cheek: '#fff', crest: '#111', wisp: 1, beak: '#111', bl: 0.55, legs: '#c06a6a', legLen: 0.8, diff: 2 },
-    { n: 'Trana', t: 'stand', s: 1.35, body: '#9ca0a4', back: '#80858a', head: '#111', neckCol: '#111', cheek: '#fff', crown: '#c8181e', beak: '#4a4a40', bl: 1.0, neck: 1.6, legs: '#2a2a2a', legLen: 1.8, bustle: 1, diff: 2 },
-    { n: 'Fiskgjuse', t: 'fly', s: 1.15, body: '#fafafa', back: '#4a3a2c', head: '#fafafa', mask: '#3a2c20', beak: '#222', hook: 1, bl: 0.55, wing: '#4a3a2c', under: '#f0ece4', tail: '#e8e2d8', bars: 1, diff: 2 },
-    { n: 'Havsörn', t: 'fly', s: 1.5, body: '#5a4330', back: '#4a3626', head: '#c2ad8a', beak: '#e8c430', hook: 1, bl: 0.85, wing: '#4a3626', under: '#4a3626', tail: '#fafafa', diff: 2 },
-    { n: 'Fiskmås', t: 'fly', s: 0.85, body: '#fafafa', back: '#a8b2bc', head: '#fafafa', beak: '#e8d23a', bl: 0.6, wing: '#a8b2bc', under: '#f0f2f4', tips: '#111', tail: '#fafafa', diff: 1 },
-    { n: 'Ladusvala', t: 'fly', s: 0.5, body: '#f2e6d8', back: '#1a2a5a', head: '#1a2a5a', throat: '#b5381e', beak: '#111', bl: 0.3, wing: '#1a2a5a', under: '#1a2a5a', tail: '#1a2a5a', fork: 1, diff: 1 },
+    { n: 'Knölsvan', w: 'Mute swan', t: 'swim', s: 1.25, body: '#f4f4f0', back: '#e8e8e2', head: '#f4f4f0', neck: 1.5, curve: 1, beak: '#e8742a', knob: '#111', bl: 1.0, diff: 1 },
+    { n: 'Sångsvan', w: 'Whooper swan', t: 'swim', s: 1.25, body: '#f6f6f2', back: '#ececE6', head: '#f6f6f2', neck: 1.55, curve: 0, beak: '#f2d21c', beakTip: '#111', bl: 1.15, diff: 3 },
+    { n: 'Gräsand', w: 'Mallard', t: 'swim', s: 0.8, body: '#b9b6ad', back: '#8a8070', head: '#1f6b3a', breast: '#7a4a32', collar: '#fff', beak: '#e8c430', bl: 0.8, tail: '#222', diff: 1 },
+    { n: 'Knipa', w: 'Common goldeneye', t: 'swim', s: 0.72, body: '#f2f2f0', back: '#1a1a1a', head: '#16301f', cheek: '#fff', beak: '#222', bl: 0.5, headBig: 1.25, eye: '#f2d21c', diff: 2 },
+    { n: 'Storskrake', w: 'Common merganser', t: 'swim', s: 0.9, body: '#f4ece4', back: '#1a1a1a', head: '#173426', beak: '#c8281e', bl: 1.0, thin: 1, diff: 2 },
+    { n: 'Storlom', w: 'Black-throated loon', t: 'swim', s: 1.05, body: '#1f1f1f', back: '#141414', head: '#6d7177', throat: '#111', stripes: 1, checks: 1, beak: '#1a1a1a', bl: 1.1, low: 1, eye: '#b01010', diff: 2 },
+    { n: 'Skäggdopping', w: 'Great crested grebe', t: 'swim', s: 0.75, body: '#b5a690', back: '#5d5248', head: '#fff', frill: '#d06a1e', crest: '#1a1a1a', beak: '#d89a9a', bl: 0.85, neck: 1.2, eye: '#d01010', diff: 2 },
+    { n: 'Sothöna', w: 'Eurasian coot', t: 'swim', s: 0.62, body: '#1c1c1e', back: '#151517', head: '#121214', beak: '#f2f2f0', shield: '#fff', bl: 0.5, eye: '#c01010', diff: 1 },
+    { n: 'Kanadagås', w: 'Canada goose', t: 'swim', s: 1.05, body: '#8a7560', back: '#6a5848', head: '#111', neckCol: '#111', chin: '#fff', breast: '#c9bba5', beak: '#111', bl: 0.75, neck: 1.35, diff: 1 },
+    { n: 'Gråhäger', w: 'Grey heron', t: 'stand', s: 1.2, body: '#9ea4aa', back: '#7d838a', head: '#f2f2f2', crest: '#111', beak: '#e6c22c', bl: 1.5, neck: 1.6, legs: '#c9a24a', legLen: 1.6, diff: 1 },
+    { n: 'Strandskata', w: 'Eurasian oystercatcher', t: 'stand', s: 0.8, body: '#fafafa', back: '#111', head: '#111', breast: '#111', beak: '#ea5a1a', bl: 1.35, legs: '#e89aa0', legLen: 0.8, eye: '#c01010', diff: 1 },
+    { n: 'Tofsvipa', w: 'Northern lapwing', t: 'stand', s: 0.75, body: '#fafafa', back: '#244a3a', head: '#111', breast: '#111', cheek: '#fff', crest: '#111', wisp: 1, beak: '#111', bl: 0.55, legs: '#c06a6a', legLen: 0.8, diff: 2 },
+    { n: 'Trana', w: 'Common crane', t: 'stand', s: 1.35, body: '#9ca0a4', back: '#80858a', head: '#111', neckCol: '#111', cheek: '#fff', crown: '#c8181e', beak: '#4a4a40', bl: 1.0, neck: 1.6, legs: '#2a2a2a', legLen: 1.8, bustle: 1, diff: 2 },
+    { n: 'Fiskgjuse', w: 'Osprey', t: 'fly', s: 1.15, body: '#fafafa', back: '#4a3a2c', head: '#fafafa', mask: '#3a2c20', beak: '#222', hook: 1, bl: 0.55, wing: '#4a3a2c', under: '#f0ece4', tail: '#e8e2d8', bars: 1, diff: 2 },
+    { n: 'Havsörn', w: 'White-tailed eagle', t: 'fly', s: 1.5, body: '#5a4330', back: '#4a3626', head: '#c2ad8a', beak: '#e8c430', hook: 1, bl: 0.85, wing: '#4a3626', under: '#4a3626', tail: '#fafafa', diff: 2 },
+    { n: 'Fiskmås', w: 'Common gull', t: 'fly', s: 0.85, body: '#fafafa', back: '#a8b2bc', head: '#fafafa', beak: '#e8d23a', bl: 0.6, wing: '#a8b2bc', under: '#f0f2f4', tips: '#111', tail: '#fafafa', diff: 1 },
+    { n: 'Ladusvala', w: 'Barn swallow', t: 'fly', s: 0.5, body: '#f2e6d8', back: '#1a2a5a', head: '#1a2a5a', throat: '#b5381e', beak: '#111', bl: 0.3, wing: '#1a2a5a', under: '#1a2a5a', tail: '#1a2a5a', fork: 1, diff: 1 },
   ];
 
   // returns an SVG <g> drawing the bird facing right, centred around (0,0), about 100 units long at s = 1
@@ -94,6 +94,50 @@ const BIRDS = (() => {
     return out.join('');
   }
 
+  // ---------- real photographs: the lead image of each species' Wikipedia article, from Wikimedia Commons ----------
+  // Loaded in the player's browser (the APIs allow cross-origin reads); if they can't be reached the drawn birds are used.
+  const PHOTO = {};               // species name -> { url, img, ok, credit }
+  let photosAsked = false;
+  const strip = h => String(h || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+  function loadPhotos() {
+    if (photosAsked) return;
+    photosAsked = true;
+    const titles = SP.map(sp => sp.w);
+    const u = 'https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&piprop=thumbnail|name&pithumbsize=1000&redirects=1&format=json&origin=*&titles=' + encodeURIComponent(titles.join('|'));
+    fetch(u).then(r => r.json()).then(j => {
+      const q = j.query || {}, byTitle = {};
+      for (const sp of SP) byTitle[sp.w] = sp;
+      // follow the API's title normalisation and redirects back to our species
+      for (const x of (q.normalized || [])) if (byTitle[x.from]) byTitle[x.to] = byTitle[x.from];
+      for (const x of (q.redirects || [])) if (byTitle[x.from]) byTitle[x.to] = byTitle[x.from];
+      const files = [];
+      for (const pg of Object.values(q.pages || {})) {
+        if (!pg.thumbnail) continue;
+        const sp = byTitle[pg.title];
+        if (!sp) continue;
+        const img = new Image();
+        img.referrerPolicy = 'no-referrer';
+        const rec = { url: pg.thumbnail.source, img, ok: false, file: pg.pageimage, credit: '' };
+        img.onload = () => { rec.ok = true; };
+        img.src = rec.url;
+        PHOTO[sp.n] = rec;
+        if (pg.pageimage) files.push('File:' + pg.pageimage);
+      }
+      // photographer and licence for the credit line
+      if (!files.length) return;
+      const m = 'https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo&iiprop=extmetadata&format=json&origin=*&titles=' + encodeURIComponent(files.join('|'));
+      return fetch(m).then(r => r.json()).then(j2 => {
+        for (const pg of Object.values((j2.query || {}).pages || {})) {
+          const md = pg.imageinfo && pg.imageinfo[0] && pg.imageinfo[0].extmetadata || {};
+          const fname = pg.title.replace(/^File:/, '').replace(/ /g, '_');
+          for (const rec of Object.values(PHOTO)) if (rec.file && rec.file.replace(/ /g, '_') === fname) {
+            rec.credit = 'Foto: ' + (strip(md.Artist && md.Artist.value) || 'okänd') + ' · ' + (strip(md.LicenseShortName && md.LicenseShortName.value) || 'Wikimedia Commons') + ' · Wikimedia Commons';
+          }
+        }
+      });
+    }).catch(() => { /* offline: the drawn birds stand in */ });
+  }
+
   const GEAR = [
     { id: 'kikare', n: 'Kikare 8×42', zoom: 1.0, shake: 1.0, shape: 'bino', note: 'Brett synfält, lätt att hitta fågeln' },
     { id: 'tub', n: 'Tubkikare på stativ', zoom: 1.75, shake: 0.25, shape: 'scope', note: 'Stor förstoring, stadig, smalt synfält' },
@@ -131,6 +175,7 @@ const BIRDS = (() => {
         </div></div>`;
     }
     function showRoom() {
+      loadPhotos();
       st.mode = 'room';
       root.style.display = 'block';
       root.innerHTML = roomHtml();
@@ -146,8 +191,9 @@ const BIRDS = (() => {
       st.mode = 'game'; st.round = 0; st.me = 0; st.urban = 0;
       order = SP.slice().sort(() => Math.random() - 0.5);
       root.innerHTML = `
-        <svg id="bd-mask" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
         <svg id="bd-view" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
+        <svg id="bd-mask" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
+        <div id="bd-credit" style="position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 128px);text-align:center;font:10px system-ui;opacity:.65;padding:0 12px"></div>
         <div style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:10px;background:rgba(0,0,0,.6);border-radius:12px;padding:6px 12px;font:700 14px system-ui;white-space:nowrap">
           <span id="bd-round"></span> · Älgen <span id="bd-me" style="color:#ffd27a">0</span> – <span id="bd-ur" style="color:#9fd3ff">0</span> Urban</div>
         <div id="bd-msg" style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 52px);left:50%;transform:translateX(-50%);background:rgba(20,30,20,.75);border-radius:10px;padding:6px 12px;font:600 14px system-ui;max-width:88%;text-align:center;display:none"></div>
@@ -173,7 +219,7 @@ const BIRDS = (() => {
     function nextRound(delay) {
       st.bird = null; st.answered = false; st.urbanSaid = false; st.myWrong = false;
       root.querySelector('#bd-opts').innerHTML = '';
-      root.querySelector('#bd-view').innerHTML = '';
+      root.querySelector('#bd-view').innerHTML = ''; root.querySelector('#bd-view').dataset.sp = '';
       if (st.round >= st.rounds) { setTimeout(endGame, 1200); return; }
       setTimeout(() => {
         if (st.mode !== 'game') return;
@@ -263,6 +309,19 @@ const BIRDS = (() => {
       const sh = st.gear.shake, sx = Math.sin(performance.now() / 380) * 5 * sh + Math.sin(performance.now() / 137) * 2 * sh, sy = Math.cos(performance.now() / 450) * 4 * sh;
       const sc = st.gear.zoom * b.dist * Math.min(innerWidth, innerHeight) / 420;
       const v = root.querySelector('#bd-view');
+      const ph = PHOTO[b.sp.n];
+      if (v && ph && ph.ok) {
+        // the photo through the eyepiece: framed by the gear's view, closer with the scope, drifting and shaking a little
+        const R = st.viewR * 1.35 * st.gear.zoom * (0.85 + b.dist * 0.35), asp = ph.img.naturalWidth / Math.max(1, ph.img.naturalHeight);
+        const w = 2 * R * Math.max(1, asp), h = w / asp;
+        const dx = Math.sin(b.t * 0.4) * st.viewR * 0.06;
+        if (v.dataset.sp !== b.sp.n) { v.dataset.sp = b.sp.n; v.innerHTML = `<image id="bd-img" href="${ph.url}" preserveAspectRatio="xMidYMid slice"/>`; const c = root.querySelector('#bd-credit'); if (c) c.textContent = ph.credit; }
+        const im = v.querySelector('#bd-img');
+        if (im) { im.setAttribute('x', st.cx - w / 2 + sx + dx); im.setAttribute('y', st.cy - h / 2 + sy); im.setAttribute('width', w); im.setAttribute('height', h); }
+        return;
+      }
+      if (v) v.dataset.sp = '';
+      const c0 = root.querySelector('#bd-credit'); if (c0) c0.textContent = '';
       if (v) v.innerHTML = `<defs><clipPath id="bdc"><circle cx="${st.cx}" cy="${st.cy}" r="${st.viewR * 1.3}"/></clipPath></defs><g clip-path="url(#bdc)"><g transform="translate(${st.cx + b.x + sx} ${st.cy + b.y + sy}) scale(${sc * b.dir} ${sc})">${draw(b.sp, b.t)}</g></g>`;
     }
 
