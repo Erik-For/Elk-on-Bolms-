@@ -491,7 +491,7 @@
   }) : null;
   window.__svamp = SVX;
   // Fågelskådning: Urban's bird room behind the terrace door, and the contest out on the terrace
-  let bdArmed = true;
+  let bdArmed = true, bdHint = true;
   const BDX = typeof BIRDS !== 'undefined' ? BIRDS.create({
     say: (m, ms) => say(m, ms),
     onTerrace: () => { if (TERRACE_INFO) { elk.x = TERRACE_INFO.out[0]; elk.z = TERRACE_INFO.out[1]; elk.y = elk.gy = TERRACE_INFO.y; elk.vy = 0; elk.sp = 0; elk.h = TERRACE_INFO.h; } },
@@ -1944,6 +1944,12 @@
         mx.beginPath(); mx.ellipse(cx, cy, 6 * k, 2.6 * k, 0, 0, 7); mx.fill(); mx.stroke();
         if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Coronetracet', cx + 8 * k, cy + 4 * k); }
       }
+      if (BDX && TERRACE_INFO) {
+        const [bx, by] = P(TERRACE_INFO.door[0], TERRACE_INFO.door[1]), k = W / Math.max(40, mm.clientWidth || W);
+        mx.fillStyle = '#3f7a4a'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 * k;
+        mx.beginPath(); mx.arc(bx, by, 4 * k, 0, 7); mx.fill(); mx.stroke();
+        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Fågelrummet', bx + 7 * k, by + 4 * k); }
+      }
       if (SBX && H10) {
         const [hx, hy] = P(H10.x, H10.z), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#fff'; mx.strokeStyle = '#c62828'; mx.lineWidth = 1.5 * k;
@@ -2281,9 +2287,13 @@
     if (SVX && !paused) SVX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
     // the terrace door of the start house: walk through it into Urban's bird room
     if (BDX && TERRACE_INFO && started && !ended && !paused && !BDX.active) {
-      const dd = Math.hypot(elk.x - TERRACE_INFO.door[0], elk.z - TERRACE_INFO.door[1]);
-      if (dd > 4) bdArmed = true;
-      if (bdArmed && dd < 1.3 && Math.abs(elk.y - TERRACE_INFO.y) < 0.6) {
+      // the house wall keeps the elk's body back, so go by where its head is (or the body, if it backs up to the door)
+      const hx = elk.x + Math.sin(elk.h) * 1.7, hz = elk.z + Math.cos(elk.h) * 1.7;
+      const dd = Math.min(Math.hypot(hx - TERRACE_INFO.door[0], hz - TERRACE_INFO.door[1]), Math.hypot(elk.x - TERRACE_INFO.door[0], elk.z - TERRACE_INFO.door[1]));
+      if (dd > 5) bdArmed = true;
+      if (dd > 14) bdHint = true;
+      if (bdHint && dd < 7 && Math.abs(elk.y - TERRACE_INFO.y) < 0.9) { bdHint = false; say('Altandörren leder in till Urbans fågelrum. Gå fram till dörren!', 2600); }
+      if (bdArmed && dd < 2.0 && Math.abs(elk.y - TERRACE_INFO.y) < 0.9) {
         bdArmed = false;
         say('Du kliver in genom altandörren…', 1500);
         BDX.showRoom();
