@@ -90,6 +90,7 @@ The people living around the start, as the owner described them. Their exact act
 
 **Clothes and speech**
 - **Lisa** wears a **red shirt**; **Urban** wears a **green shirt**.
+- **Lisa** cares most about her **pelargoner** (geraniums), not so much about roses.
 - The family speak **Swedish**. Their lines should sound natural and idiomatic, the way Swedes actually talk, not like sentences literally translated from English.
 
 ### The family's cars
