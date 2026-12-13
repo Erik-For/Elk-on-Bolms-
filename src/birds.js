@@ -169,6 +169,12 @@ const BIRDS = (() => {
     function showRoom() {
       loadPhotos();
       st.mode = 'room';
+      if (o.room) {
+        // the 3D room: look around, tap the gear
+        root.style.display = 'none'; root.innerHTML = '';
+        o.room.open({ gear: st.gear.id, onSelect: id => { st.gear = GEAR.find(g => g.id === id) || st.gear; }, onGo: () => { root.style.display = 'block'; startGame(); }, onLeave: exit });
+        return;
+      }
       root.style.display = 'block';
       root.innerHTML = roomHtml();
       root.querySelectorAll('.bg-item').forEach(b => b.addEventListener('click', () => { st.gear = GEAR.find(g => g.id === b.dataset.g); showRoom(); }));
@@ -181,6 +187,7 @@ const BIRDS = (() => {
     let order = [];
     function startGame() {
       st.mode = 'game'; st.round = 0; st.me = 0; st.urban = 0;
+      root.style.display = 'block';
       order = SP.slice().sort(() => Math.random() - 0.5);
       root.innerHTML = `
         <svg id="bd-view" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
@@ -273,6 +280,7 @@ const BIRDS = (() => {
       root.querySelector('#bd-out').addEventListener('click', exit);
     }
     function exit() {
+      if (o.room && o.room.active) o.room.close();
       st.mode = null; root.style.display = 'none'; root.innerHTML = '';
       if (o.onExit) o.onExit();
     }

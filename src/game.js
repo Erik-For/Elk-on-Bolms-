@@ -492,8 +492,10 @@
   window.__svamp = SVX;
   // Fågelskådning: Urban's bird room behind the terrace door, and the contest out on the terrace
   let bdArmed = true, bdHint = true;
+  const ROOMX = typeof BIRDROOM !== 'undefined' ? BIRDROOM.create(ENG) : null;
+  window.__room = ROOMX;
   const BDX = typeof BIRDS !== 'undefined' ? BIRDS.create({
-    say: (m, ms) => say(m, ms),
+    say: (m, ms) => say(m, ms), room: ROOMX,
     onTerrace: () => { if (TERRACE_INFO) { elk.x = TERRACE_INFO.out[0]; elk.z = TERRACE_INFO.out[1]; elk.y = elk.gy = TERRACE_INFO.y; elk.vy = 0; elk.sp = 0; elk.h = TERRACE_INFO.h; } },
     onExit: () => { bdArmed = false; if (TERRACE_INFO) { elk.x = TERRACE_INFO.out[0]; elk.z = TERRACE_INFO.out[1]; elk.y = elk.gy = TERRACE_INFO.y; elk.vy = 0; elk.sp = 0; elk.h = TERRACE_INFO.h; } say('Tillbaka ute på altanen. Urban vinkar från dörren.', 2400); }
   }) : null;
@@ -2198,7 +2200,10 @@
     if (!paused) T += dt;
     fpsA = fpsA * 0.95 + 0.05 / Math.max(0.004, dt);
     if (SBX && SBX.active) { requestAnimationFrame(frame); return; }   // the card table covers the screen; the world waits
-    if (BDX && BDX.active && !BDX.onTerrace) { requestAnimationFrame(frame); return; }   // inside Urban's bird room
+    if (BDX && BDX.active && !BDX.onTerrace) {   // inside Urban's bird room
+      if (ROOMX && ROOMX.active) { const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5); ROOMX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T); }
+      requestAnimationFrame(frame); return;
+    }
     if (BDX && BDX.onTerrace) BDX.frame(dt);
     if (RACEX && RACEX.active) {
       const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);

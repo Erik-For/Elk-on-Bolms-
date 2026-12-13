@@ -261,7 +261,7 @@ const ENG = (() => {
   // Particle state
   let partMesh = null;
   // Christmas mode (night, snow, the illuminated elk): glow sprites queued during the frame, drawn last
-  let xmas = 0, chop = 0;
+  let xmas = 0, chop = 0, room = 0;
   const GLOW_MAX = 6000;
   const glowBuf = new Float32Array(GLOW_MAX * 8);
   let glowN = 0, glowMesh = null, glowIb = null;
@@ -366,7 +366,7 @@ uniform sampler2DArray uDiff, uNor;
 uniform sampler2DShadow uShadowMap;
 uniform mat4 uLightVP;
 uniform float uMatOn, uShadowOn, uShadowPass, uShadowTexel, uTone;
-uniform float uA, uT, uSpotOn, uXmas, uChop;
+uniform float uA, uT, uSpotOn, uXmas, uChop, uRoom;
 uniform vec3 uL, uFC, uCam, uSpotPos, uSpotDir, uEl;
 uniform vec2 uF;
 
@@ -452,6 +452,12 @@ vec3 xmasGlow(vec3 wpos, vec3 nrm) {
 
 vec3 evalSpotlight(vec3 wpos, vec3 nrm) {
   if (uSpotOn < 0.01) return vec3(0.0);
+  if (uRoom > 0.5) {
+    // indoors: the spot is a warm ceiling lamp lighting the whole room
+    vec3 d = uSpotPos - wpos;
+    float l2 = dot(d, d);
+    return vec3(1.0, 0.8, 0.58) * 2.4 / (1.0 + l2 * 0.55) * max(dot(nrm, d * inversesqrt(max(l2, 1e-4))), 0.0) * uSpotOn;
+  }
   vec3 toFrag = wpos - uSpotPos;
   float dist = length(toFrag);
   vec3 dir = toFrag / max(dist, 0.001);
@@ -492,6 +498,34 @@ void main() {
     float k = (smoothstep(0.3, 0.0, d) * 1.5 + exp(-d * d * 10.0) * 0.22) * tw;
     float fogF = smoothstep(uF.x, uF.y, camDist);
     o = vec4(vC * k * (1.0 - fogF), 1.0);
+    return;
+  }
+
+  if (uMd == 10) {
+    // Studio gloss for camera gear and optics: lacquered plastics, glass and polished metal (vU.x = 1: metal, using
+    // vC as its reflectance). The environment is the room: a bright window panel, the ceiling lamp, warm walls.
+    vec3 n = normalize(vN);
+    vec3 Vv = normalize(uCam - vW);
+    if (dot(n, Vv) < 0.0) n = -n;
+    vec3 R = reflect(-Vv, n);
+    vec3 toLamp = normalize(uSpotPos - vW);
+    vec3 env = mix(vec3(0.05, 0.04, 0.035), vec3(0.32, 0.27, 0.21), smoothstep(-0.6, 0.6, R.y));
+    env += vec3(1.5, 1.55, 1.6) * smoothstep(0.86, 0.93, dot(R, L));                       // the window
+    env += vec3(0.5, 0.52, 0.55) * smoothstep(0.55, 0.85, dot(R, L)) * 0.5;
+    env += vec3(2.4, 2.0, 1.5) * smoothstep(0.985, 0.996, dot(R, toLamp));               // the lamp
+    env += vec3(0.25, 0.2, 0.15) * smoothstep(0.2, 0.0, abs(R.y - 0.05));                 // shelves and walls at eye level
+    float sh = shadowAt(vW, n);
+    float ndl = max(dot(n, L), 0.0) * (0.35 + 0.65 * sh);
+    vec3 lampL = evalSpotlight(vW, n);
+    vec3 diff = vC * (vec3(0.16, 0.15, 0.14) + vec3(1.0, 0.96, 0.9) * ndl * 0.9 + lampL);
+    vec3 Hs = normalize(Vv + L), Hl = normalize(Vv + toLamp);
+    float spec = pow(max(dot(n, Hs), 0.0), 160.0) * 2.2 * (0.3 + 0.7 * sh) + pow(max(dot(n, Hl), 0.0), 220.0) * 2.0;
+    float metal = vU.x;
+    float fr = 0.05 + 0.75 * pow(1.0 - clamp(dot(n, Vv), 0.0, 1.0), 5.0);
+    vec3 c = metal > 0.5 ? vC * (env * 1.25 + spec * 1.2) + vC * lampL * 0.25
+                         : diff * (1.0 - fr * 0.6) + env * (fr + 0.06) + vec3(spec);
+    float fogF = smoothstep(uF.x, uF.y, camDist);
+    o = vec4(filmic(mix(c, uFC, fogF)), 1.0);
     return;
   }
 
@@ -1063,7 +1097,7 @@ void main() {
       'uVP', 'uM', 'uT', 'uSw', 'uFade', 'uTx',
       'uMd', 'uA', 'uL', 'uFC', 'uCam', 'uF', 'uEl',
       'uSpotPos', 'uSpotDir', 'uSpotOn',
-      'uHole', 'uDiff', 'uNor', 'uShadowMap', 'uLightVP', 'uMatOn', 'uShadowOn', 'uShadowPass', 'uShadowTexel', 'uTone', 'uMt', 'uXmas', 'uChop'
+      'uHole', 'uDiff', 'uNor', 'uShadowMap', 'uLightVP', 'uMatOn', 'uShadowOn', 'uShadowPass', 'uShadowTexel', 'uTone', 'uMt', 'uXmas', 'uChop', 'uRoom'
     ];
     for (let i = 0; i < names.length; i++) {
       U[names[i]] = gl.getUniformLocation(prog, names[i]);
@@ -1368,6 +1402,7 @@ void main() {
     gl.uniform1f(U.uTone, quality === 'high' ? 1 : 0);
     gl.uniform1f(U.uXmas, xmas);
     gl.uniform1f(U.uChop, chop);
+    gl.uniform1f(U.uRoom, room);
   }
 
   // Queue a glow sprite (world position, radius, colour) for this frame; skipped while rendering shadows
@@ -1394,7 +1429,7 @@ void main() {
 
   function draw(ms, M, md = 0, a = 1, tint = [1, 1, 1]) {
     if (!gl || !ms || !ms.n) return;
-    if (inShadowPass && ((md >= 2 && md !== 6 && md !== 7) || a < 0.99)) return; // water, sky, blobs, glows and see-through things cast no shadow
+    if (inShadowPass && ((md >= 2 && md !== 6 && md !== 7 && md !== 10) || a < 0.99)) return; // water, sky, blobs, glows and see-through things cast no shadow
     gl.bindVertexArray(ms.vao);
     gl.vertexAttrib4f(4, 0, 0, 0, 1);
     gl.vertexAttrib4f(5, tint[0], tint[1], tint[2], 0);
@@ -1589,6 +1624,7 @@ void main() {
     glow,
     flushGlow,
     setXmas(v) { xmas = v ? 1 : 0; },
+    setRoom(v) { room = v ? 1 : 0; },
     setChop(v, snap) { chop = snap ? v : chop + (Math.max(0, Math.min(1, v)) - chop) * 0.03; },
     get xmas() { return xmas > 0; }
   };
