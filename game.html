@@ -13844,8 +13844,10 @@ const FAMILY = (() => {
       for (const d of TERRACE_DECKS) WALK_DECKS.push(d);
       // the terrace door (Urban's bird room) and the view out over the lake from the terrace
       const [ddx, ddz] = W(1.88, -hb.d / 2 - 0.7), [ex0, ez0] = W(0.6, z1 + 0.9), [lx0, lz0] = W(0.6, z1 - 60);
-      TERRACE_INFO = { door: [ddx, ddz], y: y1 + FL, eye: [ex0, y1 + FL + 1.65, ez0], tgt: [lx0, y1 - 2, lz0], out: W(1.88, -hb.d / 2 - 1.6), h: Math.atan2(lx0 - ex0, lz0 - ez0) };
-      window.__terrace = { n, y1, W, hb };
+      TERRACE_INFO = { door: [ddx, ddz], y: y1 + FL, eye: [ex0, y1 + FL + 1.65, ez0], tgt: [lx0, y1 - 2, lz0], out: W(1.88, -hb.d / 2 - 1.6), h: Math.atan2(lx0 - ex0, lz0 - ez0),
+        // house frame, to tell where the elk stands relative to the wall and the door
+        hx, hz, cr, sr, wallZ: -hb.d / 2, doorX: 1.88 };
+      window.__terrace = { n, y1, W, hb, info: () => TERRACE_INFO };
     }
   }
   // pasture fences: grey wooden posts with two wires
@@ -15730,13 +15732,17 @@ const FAMILY = (() => {
     if (SVX && !paused) SVX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
     // the terrace door of the start house: walk through it into Urban's bird room
     if (BDX && TERRACE_INFO && started && !ended && !paused && !BDX.active) {
-      // the house wall keeps the elk's body back, so go by where its head is (or the body, if it backs up to the door)
-      const hx = elk.x + Math.sin(elk.h) * 1.7, hz = elk.z + Math.cos(elk.h) * 1.7;
-      const dd = Math.min(Math.hypot(hx - TERRACE_INFO.door[0], hz - TERRACE_INFO.door[1]), Math.hypot(elk.x - TERRACE_INFO.door[0], elk.z - TERRACE_INFO.door[1]));
-      if (dd > 5) bdArmed = true;
+      // you go in by walking up to the door itself: right in front of it, facing it, nose to the wall
+      // (the house wall stops the elk's body about 1.3 m out)
+      const I = TERRACE_INFO, ox = elk.x - I.hx, oz = elk.z - I.hz;
+      const lx = ox * I.cr + oz * I.sr, lz = -ox * I.sr + oz * I.cr;
+      const facing = Math.sin(elk.h) * -I.sr + Math.cos(elk.h) * I.cr;          // 1 = facing the wall
+      const atDoor = Math.abs(lx - I.doorX) < 0.95 && lz > I.wallZ - 1.75 && lz < I.wallZ && facing > 0.55;
+      const dd = Math.hypot(elk.x - I.door[0], elk.z - I.door[1]);
+      if (dd > 2.4) bdArmed = true;
       if (dd > 14) bdHint = true;
-      if (bdHint && dd < 7 && Math.abs(elk.y - TERRACE_INFO.y) < 0.9) { bdHint = false; say('Altandörren leder in till Urbans fågelrum. Gå fram till dörren!', 2600); }
-      if (bdArmed && dd < 2.0 && Math.abs(elk.y - TERRACE_INFO.y) < 0.9) {
+      if (bdHint && dd < 7 && Math.abs(elk.y - TERRACE_INFO.y) < 0.9) { bdHint = false; say('Altandörren leder in till Urbans fågelrum. Gå rakt fram till dörren för att gå in!', 2600); }
+      if (bdArmed && atDoor && Math.abs(elk.y - TERRACE_INFO.y) < 0.9) {
         bdArmed = false;
         say('Du kliver in genom altandörren…', 1500);
         BDX.showRoom();
