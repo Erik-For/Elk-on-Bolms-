@@ -293,7 +293,7 @@
   // ---------- the terrace (altan) on the lake side of the start house (house 2, Urban and Lisa's) ----------
   // Built in the house's own frame (local x along the long wall, local +z = the front door side, -z = the lake side),
   // on posts above the falling ground, with a glazed door into the house and stairs down towards the lake.
-  let terraceMesh = null;
+  let terraceMesh = null, TERRACE_INFO = null;
   const TERRACE_DECKS = [];
   {
     const hb = (Wd.bld || []).find(b => b.type === 'house' && Wd.family && Math.hypot(b.p[0] - Wd.family.lower[0], b.p[1] - Wd.family.lower[1]) < 3);
@@ -404,6 +404,9 @@
         TERRACE_DECKS.push({ startX: s0x, startZ: s0z, dirX: (s1x - s0x) / L, dirZ: (s1z - s0z) / L, len: L, halfW: sw / 2, yStart: y1 + FL, yEnd: y1 + yEnd, surface: 'wood' });
       }
       for (const d of TERRACE_DECKS) WALK_DECKS.push(d);
+      // the terrace door (Urban's bird room) and the view out over the lake from the terrace
+      const [ddx, ddz] = W(1.88, -hb.d / 2 - 0.7), [ex0, ez0] = W(0.6, z1 + 0.9), [lx0, lz0] = W(0.6, z1 - 60);
+      TERRACE_INFO = { door: [ddx, ddz], y: y1 + FL, eye: [ex0, y1 + FL + 1.65, ez0], tgt: [lx0, y1 - 2, lz0], out: W(1.88, -hb.d / 2 - 1.6), h: Math.atan2(lx0 - ex0, lz0 - ez0) };
       window.__terrace = { n, y1, W, hb };
     }
   }
@@ -487,6 +490,14 @@
     onClose: () => { for (const a of FAMX.people) a.away = false; }
   }) : null;
   window.__svamp = SVX;
+  // Fågelskådning: Urban's bird room behind the terrace door, and the contest out on the terrace
+  let bdArmed = true;
+  const BDX = typeof BIRDS !== 'undefined' ? BIRDS.create({
+    say: (m, ms) => say(m, ms),
+    onTerrace: () => { if (TERRACE_INFO) { elk.x = TERRACE_INFO.out[0]; elk.z = TERRACE_INFO.out[1]; elk.y = elk.gy = TERRACE_INFO.y; elk.vy = 0; elk.sp = 0; elk.h = TERRACE_INFO.h; } },
+    onExit: () => { bdArmed = false; if (TERRACE_INFO) { elk.x = TERRACE_INFO.out[0]; elk.z = TERRACE_INFO.out[1]; elk.y = elk.gy = TERRACE_INFO.y; elk.vy = 0; elk.sp = 0; elk.h = TERRACE_INFO.h; } say('Tillbaka ute på altanen. Urban vinkar från dörren.', 2400); }
+  }) : null;
+  window.__birds = BDX;
   function tractorMove(dt) {
     let fwd = jz, turn = jx;
     if (K.KeyW || K.ArrowUp) fwd += 1;
@@ -982,6 +993,7 @@
 
   addEventListener('keydown', e => {
     if (SBX && SBX.active) { if (e.code === 'Escape') SBX.exit(); return; }
+    if (BDX && BDX.active) { if (e.code === 'Escape') BDX.exit(); return; }
     if (RACEX && RACEX.active) {
       K[e.code] = 1;
       if (e.code === 'Escape') RACEX.exit();
@@ -1683,6 +1695,7 @@
       tgt[2] + dirZ * actualCamDist,
     ];
     if (window.__camLook) return { tgt: window.__camLook.tgt.slice(), eye: window.__camLook.eye.slice() };   // test hook
+    if (BDX && BDX.onTerrace && TERRACE_INFO) return { tgt: TERRACE_INFO.tgt.slice(), eye: TERRACE_INFO.eye.slice() };   // bird watching from the terrace
     return { tgt, eye };
   }
 
@@ -2179,6 +2192,8 @@
     if (!paused) T += dt;
     fpsA = fpsA * 0.95 + 0.05 / Math.max(0.004, dt);
     if (SBX && SBX.active) { requestAnimationFrame(frame); return; }   // the card table covers the screen; the world waits
+    if (BDX && BDX.active && !BDX.onTerrace) { requestAnimationFrame(frame); return; }   // inside Urban's bird room
+    if (BDX && BDX.onTerrace) BDX.frame(dt);
     if (RACEX && RACEX.active) {
       const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
       RACEX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T);
@@ -2264,6 +2279,16 @@
     }
     if (FAMX && !paused) FAMX.update(dt, elk, started && !ended);
     if (SVX && !paused) SVX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
+    // the terrace door of the start house: walk through it into Urban's bird room
+    if (BDX && TERRACE_INFO && started && !ended && !paused && !BDX.active) {
+      const dd = Math.hypot(elk.x - TERRACE_INFO.door[0], elk.z - TERRACE_INFO.door[1]);
+      if (dd > 4) bdArmed = true;
+      if (bdArmed && dd < 1.3 && Math.abs(elk.y - TERRACE_INFO.y) < 0.6) {
+        bdArmed = false;
+        say('Du kliver in genom altandörren…', 1500);
+        BDX.showRoom();
+      }
+    }
     if (started && !paused && !ended) {
       if (BARNX && BARNX.aboard) tractorMove(dt);
       else if (BOATX && BOATX.aboard) boatMove(dt); else move(dt);

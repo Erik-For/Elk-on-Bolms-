@@ -168,6 +168,10 @@ The people living around the start, as the owner described them. Their exact act
 - The kantareller **grow in clusters**. It is **fast to pick in the centre of a cluster**, but **slower once the easy ones in the middle are taken**.
 - The kantareller **vary in size**; the ones in a cluster are **typically of similar size**.
 
+### Minigame: bird watching with Urban
+- If you go onto the **terrace** of the start house and **walk through its door**, you come into a **room filled with cameras, binoculars and bird-watching tubes (spotting scopes)**.
+- You can **bring them out on the terrace** and play a minigame where you **compete against Urban in identifying birds through the binoculars**.
+
 ### People feel alive
 - People who are standing around should not look stiff: they get small idle animations, like shifting their weight, looking around, waving at the elk and stepping back when it comes too close.
 
