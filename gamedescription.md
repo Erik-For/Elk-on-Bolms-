@@ -158,6 +158,9 @@ The people living around the start, as the owner described them. Their exact act
 - A **graphics setting** that phones can turn down.
 - **Language:** all text in the game is in **Swedish**: messages, menus, buttons, the HUD, the minigames and everything people say.
 
+### People feel alive
+- People who are standing around should not look stiff: they get small idle animations, like shifting their weight, looking around, waving at the elk and stepping back when it comes too close.
+
 ### Traffic rules
 - **Everyone keeps right.** Tractors, cars, bikes, pedestrians and elks all keep to the right when they meet another road user, so nobody passes through anyone else.
 

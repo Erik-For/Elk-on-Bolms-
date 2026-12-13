@@ -96,5 +96,58 @@ const HUMAN = (() => {
   // joint rotation helpers (axes measured on the rig: local x swings limbs forward / back, see tools/bake_characters.py)
   const rx = (P, j, a) => SKIN.rot(P, j, 1, 0, 0, a);
   const rz = (P, j, a) => SKIN.rot(P, j, 0, 0, 1, a);
-  return { make, update, draw, handMat, rx, rz, init };
+  const ry = (P, j, a) => SKIN.rot(P, j, 0, 1, 0, a);
+
+  // ---------- idle life: people standing around shift their weight, look about, fidget, follow the elk with their
+  // eyes, wave when it comes over, and step back if it gets right up close ----------
+  //   o: { x, z, h (heading), ex, ez (the elk, or undefined), now (s), seed, talk (talking: keep the hands free) }
+  // Returns { fn(P, J), back } where back is metres/s to step backwards (away from the elk) this frame.
+  function life(h, o) {
+    const now = o.now, L = h.life || (h.life = { g: 'none', end: 0, waved: -99, look: 0, seed: o.seed || Math.random() * 100 });
+    let ang = 0, dist = 99;
+    if (o.ex !== undefined) {
+      dist = Math.hypot(o.ex - o.x, o.ez - o.z);
+      ang = Math.atan2(o.ex - o.x, o.ez - o.z) - o.h;
+      ang = Math.atan2(Math.sin(ang), Math.cos(ang));
+    }
+    if (dist > 22) L.waved = -99;                         // walked away: wave again next time it comes over
+    if (now > L.end) {
+      if (dist < 13 && dist > 2.5 && L.waved < 0) { L.g = 'wave'; L.end = now + 2.6; L.waved = now; }
+      else {
+        const r = Math.abs(Math.sin(now * 12.9898 + L.seed * 78.233) * 43758.5453) % 1;
+        L.g = o.talk ? ['shift', 'none', 'hips'][Math.floor(r * 3)] : ['shift', 'look', 'hips', 'scratch', 'arms', 'shift', 'look', 'none'][Math.floor(r * 8)];
+        L.end = now + 3 + r * 4;
+      }
+      L.start = now;
+    }
+    const g = L.g, k = Math.min(1, (now - L.start) * 2.5, (L.end - now) * 2.5);   // ease in / out of a gesture
+    // where to look: at the elk when it is near and in front-ish, otherwise glance around now and then
+    let lookT = 0;
+    if (dist < 18 && Math.abs(ang) < 2.0) lookT = Math.max(-1.1, Math.min(1.1, ang));
+    else if (g === 'look') lookT = Math.sin((now - L.start) * 0.9 + L.seed) * 0.9;
+    L.look += (lookT - L.look) * 0.08;
+    const s = L.seed, sway = Math.sin(now * 0.7 + s);
+    const fn = (P, J) => {
+      // weight shift from foot to foot, a little breathing
+      rz(P, J.pelvis, sway * 0.045 + (g === 'shift' ? Math.sin((now - L.start) * 1.3) * 0.06 * k : 0));
+      rz(P, J.spine_01, -sway * 0.035);
+      rx(P, J.spine_02, Math.sin(now * 1.6 + s) * 0.015);
+      if (g === 'shift') { rx(P, J.thigh_l, -0.12 * k * Math.max(0, Math.sin((now - L.start) * 1.3))); rx(P, J.calf_l, -0.2 * k * Math.max(0, Math.sin((now - L.start) * 1.3))); }
+      // head and upper body turn to look
+      ry(P, J.neck_01, L.look * 0.45); ry(P, J.head, L.look * 0.4); ry(P, J.spine_03, L.look * 0.18);
+      if (g === 'wave') {
+        rz(P, J.upperarm_r, (-2.2 + Math.sin((now - L.start) * 9) * 0.3) * k); rx(P, J.lowerarm_r, 0.4 * k);
+      } else if (g === 'hips') {
+        for (const [sd, sg] of [['l', 1], ['r', -1]]) { rz(P, J['upperarm_' + sd], sg * 0.6 * k); rx(P, J['upperarm_' + sd], -0.35 * k); rx(P, J['lowerarm_' + sd], 1.4 * k); }
+      } else if (g === 'scratch') {
+        const w = Math.sin((now - L.start) * 14) * 0.08;
+        rx(P, J.upperarm_r, 2.4 * k); rz(P, J.upperarm_r, -0.4 * k); rx(P, J.lowerarm_r, (1.9 + w) * k);
+      } else if (g === 'arms') {
+        rx(P, J.upperarm_l, 0.5 * k); rx(P, J.upperarm_r, 0.5 * k); rx(P, J.lowerarm_l, 1.7 * k); rx(P, J.lowerarm_r, 1.7 * k);
+        rz(P, J.upperarm_l, -0.25 * k); rz(P, J.upperarm_r, 0.25 * k);
+      }
+    };
+    return { fn, back: dist < 2.6 ? (2.6 - dist) * 1.2 : 0, gesture: g };
+  }
+  return { make, update, draw, handMat, rx, rz, ry, life, init };
 })();

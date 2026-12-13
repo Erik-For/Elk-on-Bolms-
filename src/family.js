@@ -435,7 +435,9 @@ const FAMILY = (() => {
 
     // ---------- per-frame ----------
     let gTalk = 0;
+    let elkNow = null;
     function update(dt, elk, started) {
+      elkNow = elk;
       gTalk = Math.max(0, gTalk - dt);
       kidsT -= dt;
       if (kidsT <= 0 || KIDS.every(k => k.q.length === 0)) { kidsT = 60 + rnd() * 40; kidsPlan(); }
@@ -517,7 +519,8 @@ const FAMILY = (() => {
     function animFor(a, t) {
       const rx = HUMAN.rx, f = a.c.female;
       const riding = a.act === 'move' && (a.mode === 'bike' || a.mode === 'mtb');
-      if (a.waitElk > 0) return { clip: 'talk' };
+      const lifeOf = talk => HUMAN.life(a.hm, { x: a.x, z: a.z, h: a.h, ex: elkNow ? elkNow.x : undefined, ez: elkNow ? elkNow.z : undefined, now: t, seed: a.s * 37 + a.name.length, talk });
+      if (a.waitElk > 0) { const lf = lifeOf(true); a.backOff = lf.back; return { clip: 'talk', fn: lf.fn }; }
       if (riding) return { clip: 'sit', fn: (P, J) => {
         const lean = a.mode === 'mtb' ? 0.45 : 0.25;
         rx(P, J.spine_01, lean);
@@ -539,7 +542,10 @@ const FAMILY = (() => {
       if (a.act === 'sword') return { clip: 'idle', fn: (P, J) => { rx(P, J.upperarm_r, 1.1 + Math.sin(t * 7 + a.s * 10) * 0.75); rx(P, J.lowerarm_r, 0.5); rx(P, J.spine_01, 0.1); } };
       if (a.act === 'aim') return { clip: 'idle', fn: (P, J) => { rx(P, J.upperarm_r, 1.45); rx(P, J.upperarm_l, 1.35); rx(P, J.lowerarm_l, 0.4); HUMAN.rz(P, J.upperarm_l, 0.35); } };
       if (a.act === 'stretch') return { clip: 'idle', fn: (P, J) => { rx(P, J.upperarm_r, 2.8); rx(P, J.upperarm_l, 2.8); } };
-      return { clip: 'idle' };
+      // standing around: shift weight, look about, fidget, watch and wave at the elk, step back if it comes too close
+      const lf = lifeOf(false);
+      a.backOff = lf.back;
+      return { clip: 'idle', fn: lf.fn };
     }
     function drawPerson(a, eye, shadow) {
       const swim = a.mode === 'swim' && a.act === 'move';
@@ -549,7 +555,13 @@ const FAMILY = (() => {
       const gy = inBoat ? a.y : swim ? -1.02 * a.s : Math.max(0.2, hAt(a.x, a.z));
       const dist = Math.hypot(eye[0] - a.x, eye[2] - a.z);
       const now = performance.now() / 1000;
-      if (!shadow) { const dt = Math.min(0.1, now - (a.lastAnim || now)); a.lastAnim = now; HUMAN.update(a.hm, Object.assign({ dt }, animFor(a, now))); }
+      if (!shadow) {
+        const dt = Math.min(0.1, now - (a.lastAnim || now)); a.lastAnim = now;
+        a.backOff = 0;
+        HUMAN.update(a.hm, Object.assign({ dt }, animFor(a, now)));
+        // the elk is right up close: take a step or two back from it
+        if (a.backOff > 0 && elkNow) { const dx = a.x - elkNow.x, dz = a.z - elkNow.z, L = Math.hypot(dx, dz) || 1; a.x += dx / L * a.backOff * dt; a.z += dz / L * a.backOff * dt; }
+      }
       let y = gy;
       if (riding) { ENG.draw(a.ride || a.bike, M4.ch(M4.T(a.x, gy, a.z), M4.RY(a.h))); y = gy + 0.86 - 0.5 * a.s; }
       else if (toyDrive) y = gy + 0.3 - 0.5 * a.s;

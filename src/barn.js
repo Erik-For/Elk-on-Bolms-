@@ -143,7 +143,9 @@ const BARN = (() => {
       return true;
     }
 
+    let elkNow = null;
     function update(dt, elk, started) {
+      elkNow = elk;
       ur.talkCd = Math.max(0, ur.talkCd - dt);
       const ed = Math.hypot(elk.x - ur.x, elk.z - ur.z);
       // Urban notices the elk: stops, turns and talks
@@ -293,7 +295,12 @@ const BARN = (() => {
           HUMAN.update(urbanH, ur.state === 'bike' ? { dt, clip: 'sit', fn: (P, J) => {
             rx(P, J.spine_01, 0.25);
             for (const [k, ph] of [['l', 0], ['r', Math.PI]]) { const c = Math.sin(ur.ph + ph); rx(P, J['thigh_' + k], -0.1 + c * 0.35); rx(P, J['calf_' + k], -0.15 - c * 0.35); rx(P, J['upperarm_' + k], 0.4); rx(P, J['lowerarm_' + k], 0.35); }
-          } } : { dt, clip: ur.wait > 0 ? 'talk' : moving ? 'walk' : 'idle', speed: moving ? 1.25 : 1 });
+          } } : ur.wait <= 0 && !moving ? (() => {
+            // standing around: weight shifts, glances, fidgets, waves at the elk, steps back if it crowds him
+            const lf = HUMAN.life(urbanH, { x: ur.x, z: ur.z, h: ur.h, ex: elkNow ? elkNow.x : undefined, ez: elkNow ? elkNow.z : undefined, now, seed: 11 });
+            if (lf.back > 0 && elkNow) { const dx = ur.x - elkNow.x, dz = ur.z - elkNow.z, L = Math.hypot(dx, dz) || 1; const mx = dx / L * lf.back * dt, mz = dz / L * lf.back * dt; ur.x += mx; ur.z += mz; ur.tx += mx; ur.tz += mz; }
+            return { dt, clip: 'idle', fn: lf.fn };
+          })() : { dt, clip: ur.wait > 0 ? 'talk' : moving ? 'walk' : 'idle', speed: moving ? 1.25 : 1 });
         }
         if (ur.state === 'bike') {
           const Bm = M4.ch(M4.T(ur.x, gy, ur.z), M4.RY(ur.h));

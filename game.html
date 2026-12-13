@@ -2184,7 +2184,60 @@ const HUMAN = (() => {
   // joint rotation helpers (axes measured on the rig: local x swings limbs forward / back, see tools/bake_characters.py)
   const rx = (P, j, a) => SKIN.rot(P, j, 1, 0, 0, a);
   const rz = (P, j, a) => SKIN.rot(P, j, 0, 0, 1, a);
-  return { make, update, draw, handMat, rx, rz, init };
+  const ry = (P, j, a) => SKIN.rot(P, j, 0, 1, 0, a);
+
+  // ---------- idle life: people standing around shift their weight, look about, fidget, follow the elk with their
+  // eyes, wave when it comes over, and step back if it gets right up close ----------
+  //   o: { x, z, h (heading), ex, ez (the elk, or undefined), now (s), seed, talk (talking: keep the hands free) }
+  // Returns { fn(P, J), back } where back is metres/s to step backwards (away from the elk) this frame.
+  function life(h, o) {
+    const now = o.now, L = h.life || (h.life = { g: 'none', end: 0, waved: -99, look: 0, seed: o.seed || Math.random() * 100 });
+    let ang = 0, dist = 99;
+    if (o.ex !== undefined) {
+      dist = Math.hypot(o.ex - o.x, o.ez - o.z);
+      ang = Math.atan2(o.ex - o.x, o.ez - o.z) - o.h;
+      ang = Math.atan2(Math.sin(ang), Math.cos(ang));
+    }
+    if (dist > 22) L.waved = -99;                         // walked away: wave again next time it comes over
+    if (now > L.end) {
+      if (dist < 13 && dist > 2.5 && L.waved < 0) { L.g = 'wave'; L.end = now + 2.6; L.waved = now; }
+      else {
+        const r = Math.abs(Math.sin(now * 12.9898 + L.seed * 78.233) * 43758.5453) % 1;
+        L.g = o.talk ? ['shift', 'none', 'hips'][Math.floor(r * 3)] : ['shift', 'look', 'hips', 'scratch', 'arms', 'shift', 'look', 'none'][Math.floor(r * 8)];
+        L.end = now + 3 + r * 4;
+      }
+      L.start = now;
+    }
+    const g = L.g, k = Math.min(1, (now - L.start) * 2.5, (L.end - now) * 2.5);   // ease in / out of a gesture
+    // where to look: at the elk when it is near and in front-ish, otherwise glance around now and then
+    let lookT = 0;
+    if (dist < 18 && Math.abs(ang) < 2.0) lookT = Math.max(-1.1, Math.min(1.1, ang));
+    else if (g === 'look') lookT = Math.sin((now - L.start) * 0.9 + L.seed) * 0.9;
+    L.look += (lookT - L.look) * 0.08;
+    const s = L.seed, sway = Math.sin(now * 0.7 + s);
+    const fn = (P, J) => {
+      // weight shift from foot to foot, a little breathing
+      rz(P, J.pelvis, sway * 0.045 + (g === 'shift' ? Math.sin((now - L.start) * 1.3) * 0.06 * k : 0));
+      rz(P, J.spine_01, -sway * 0.035);
+      rx(P, J.spine_02, Math.sin(now * 1.6 + s) * 0.015);
+      if (g === 'shift') { rx(P, J.thigh_l, -0.12 * k * Math.max(0, Math.sin((now - L.start) * 1.3))); rx(P, J.calf_l, -0.2 * k * Math.max(0, Math.sin((now - L.start) * 1.3))); }
+      // head and upper body turn to look
+      ry(P, J.neck_01, L.look * 0.45); ry(P, J.head, L.look * 0.4); ry(P, J.spine_03, L.look * 0.18);
+      if (g === 'wave') {
+        rz(P, J.upperarm_r, (-2.2 + Math.sin((now - L.start) * 9) * 0.3) * k); rx(P, J.lowerarm_r, 0.4 * k);
+      } else if (g === 'hips') {
+        for (const [sd, sg] of [['l', 1], ['r', -1]]) { rz(P, J['upperarm_' + sd], sg * 0.6 * k); rx(P, J['upperarm_' + sd], -0.35 * k); rx(P, J['lowerarm_' + sd], 1.4 * k); }
+      } else if (g === 'scratch') {
+        const w = Math.sin((now - L.start) * 14) * 0.08;
+        rx(P, J.upperarm_r, 2.4 * k); rz(P, J.upperarm_r, -0.4 * k); rx(P, J.lowerarm_r, (1.9 + w) * k);
+      } else if (g === 'arms') {
+        rx(P, J.upperarm_l, 0.5 * k); rx(P, J.upperarm_r, 0.5 * k); rx(P, J.lowerarm_l, 1.7 * k); rx(P, J.lowerarm_r, 1.7 * k);
+        rz(P, J.upperarm_l, -0.25 * k); rz(P, J.upperarm_r, 0.25 * k);
+      }
+    };
+    return { fn, back: dist < 2.6 ? (2.6 - dist) * 1.2 : 0, gesture: g };
+  }
+  return { make, update, draw, handMat, rx, rz, ry, life, init };
 })();
 
 
@@ -11514,7 +11567,9 @@ const BARN = (() => {
       return true;
     }
 
+    let elkNow = null;
     function update(dt, elk, started) {
+      elkNow = elk;
       ur.talkCd = Math.max(0, ur.talkCd - dt);
       const ed = Math.hypot(elk.x - ur.x, elk.z - ur.z);
       // Urban notices the elk: stops, turns and talks
@@ -11664,7 +11719,12 @@ const BARN = (() => {
           HUMAN.update(urbanH, ur.state === 'bike' ? { dt, clip: 'sit', fn: (P, J) => {
             rx(P, J.spine_01, 0.25);
             for (const [k, ph] of [['l', 0], ['r', Math.PI]]) { const c = Math.sin(ur.ph + ph); rx(P, J['thigh_' + k], -0.1 + c * 0.35); rx(P, J['calf_' + k], -0.15 - c * 0.35); rx(P, J['upperarm_' + k], 0.4); rx(P, J['lowerarm_' + k], 0.35); }
-          } } : { dt, clip: ur.wait > 0 ? 'talk' : moving ? 'walk' : 'idle', speed: moving ? 1.25 : 1 });
+          } } : ur.wait <= 0 && !moving ? (() => {
+            // standing around: weight shifts, glances, fidgets, waves at the elk, steps back if it crowds him
+            const lf = HUMAN.life(urbanH, { x: ur.x, z: ur.z, h: ur.h, ex: elkNow ? elkNow.x : undefined, ez: elkNow ? elkNow.z : undefined, now, seed: 11 });
+            if (lf.back > 0 && elkNow) { const dx = ur.x - elkNow.x, dz = ur.z - elkNow.z, L = Math.hypot(dx, dz) || 1; const mx = dx / L * lf.back * dt, mz = dz / L * lf.back * dt; ur.x += mx; ur.z += mz; ur.tx += mx; ur.tz += mz; }
+            return { dt, clip: 'idle', fn: lf.fn };
+          })() : { dt, clip: ur.wait > 0 ? 'talk' : moving ? 'walk' : 'idle', speed: moving ? 1.25 : 1 });
         }
         if (ur.state === 'bike') {
           const Bm = M4.ch(M4.T(ur.x, gy, ur.z), M4.RY(ur.h));
@@ -12134,7 +12194,9 @@ const FAMILY = (() => {
 
     // ---------- per-frame ----------
     let gTalk = 0;
+    let elkNow = null;
     function update(dt, elk, started) {
+      elkNow = elk;
       gTalk = Math.max(0, gTalk - dt);
       kidsT -= dt;
       if (kidsT <= 0 || KIDS.every(k => k.q.length === 0)) { kidsT = 60 + rnd() * 40; kidsPlan(); }
@@ -12216,7 +12278,8 @@ const FAMILY = (() => {
     function animFor(a, t) {
       const rx = HUMAN.rx, f = a.c.female;
       const riding = a.act === 'move' && (a.mode === 'bike' || a.mode === 'mtb');
-      if (a.waitElk > 0) return { clip: 'talk' };
+      const lifeOf = talk => HUMAN.life(a.hm, { x: a.x, z: a.z, h: a.h, ex: elkNow ? elkNow.x : undefined, ez: elkNow ? elkNow.z : undefined, now: t, seed: a.s * 37 + a.name.length, talk });
+      if (a.waitElk > 0) { const lf = lifeOf(true); a.backOff = lf.back; return { clip: 'talk', fn: lf.fn }; }
       if (riding) return { clip: 'sit', fn: (P, J) => {
         const lean = a.mode === 'mtb' ? 0.45 : 0.25;
         rx(P, J.spine_01, lean);
@@ -12238,7 +12301,10 @@ const FAMILY = (() => {
       if (a.act === 'sword') return { clip: 'idle', fn: (P, J) => { rx(P, J.upperarm_r, 1.1 + Math.sin(t * 7 + a.s * 10) * 0.75); rx(P, J.lowerarm_r, 0.5); rx(P, J.spine_01, 0.1); } };
       if (a.act === 'aim') return { clip: 'idle', fn: (P, J) => { rx(P, J.upperarm_r, 1.45); rx(P, J.upperarm_l, 1.35); rx(P, J.lowerarm_l, 0.4); HUMAN.rz(P, J.upperarm_l, 0.35); } };
       if (a.act === 'stretch') return { clip: 'idle', fn: (P, J) => { rx(P, J.upperarm_r, 2.8); rx(P, J.upperarm_l, 2.8); } };
-      return { clip: 'idle' };
+      // standing around: shift weight, look about, fidget, watch and wave at the elk, step back if it comes too close
+      const lf = lifeOf(false);
+      a.backOff = lf.back;
+      return { clip: 'idle', fn: lf.fn };
     }
     function drawPerson(a, eye, shadow) {
       const swim = a.mode === 'swim' && a.act === 'move';
@@ -12248,7 +12314,13 @@ const FAMILY = (() => {
       const gy = inBoat ? a.y : swim ? -1.02 * a.s : Math.max(0.2, hAt(a.x, a.z));
       const dist = Math.hypot(eye[0] - a.x, eye[2] - a.z);
       const now = performance.now() / 1000;
-      if (!shadow) { const dt = Math.min(0.1, now - (a.lastAnim || now)); a.lastAnim = now; HUMAN.update(a.hm, Object.assign({ dt }, animFor(a, now))); }
+      if (!shadow) {
+        const dt = Math.min(0.1, now - (a.lastAnim || now)); a.lastAnim = now;
+        a.backOff = 0;
+        HUMAN.update(a.hm, Object.assign({ dt }, animFor(a, now)));
+        // the elk is right up close: take a step or two back from it
+        if (a.backOff > 0 && elkNow) { const dx = a.x - elkNow.x, dz = a.z - elkNow.z, L = Math.hypot(dx, dz) || 1; a.x += dx / L * a.backOff * dt; a.z += dz / L * a.backOff * dt; }
+      }
       let y = gy;
       if (riding) { ENG.draw(a.ride || a.bike, M4.ch(M4.T(a.x, gy, a.z), M4.RY(a.h))); y = gy + 0.86 - 0.5 * a.s; }
       else if (toyDrive) y = gy + 0.3 - 0.5 * a.s;
