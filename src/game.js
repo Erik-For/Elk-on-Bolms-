@@ -479,6 +479,14 @@
     deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
   }) : null;
   window.__fam = FAMX;
+  // Kantarellplockning at Haganäs: the elk against Lisa and Åsa (who leave home for the forest while it lasts)
+  const SVX = FAMX && typeof SVAMP !== 'undefined' ? SVAMP.create(ENG, {
+    hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms),
+    people: () => FAMX.people.filter(a => a.name === 'Lisa' || a.name === 'Åsa').map(a => ({ name: a.name, look: a.c, s: a.s })),
+    onStart: () => { for (const a of FAMX.people) if (a.name === 'Lisa' || a.name === 'Åsa') a.away = true; },
+    onClose: () => { for (const a of FAMX.people) a.away = false; }
+  }) : null;
+  window.__svamp = SVX;
   function tractorMove(dt) {
     let fwd = jz, turn = jx;
     if (K.KeyW || K.ArrowUp) fwd += 1;
@@ -1915,6 +1923,7 @@
       P = (x, z) => [((x - vx0) / viewW) * W, ((z - vz0) / viewH) * H];
       if (FARMX) FARMX.minimap(P, mx, mmBig, W, H, elk.x, elk.z, W / Math.max(40, mm.clientWidth || W));
       if (FAMX) FAMX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
+      if (SVX) SVX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
       if (BARNX) BARNX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
       if (corB) {
         const [cx, cy] = P(COR_AT.x, COR_AT.z), k = W / Math.max(40, mm.clientWidth || W);
@@ -2254,6 +2263,7 @@
       }
     }
     if (FAMX && !paused) FAMX.update(dt, elk, started && !ended);
+    if (SVX && !paused) SVX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
     if (started && !paused && !ended) {
       if (BARNX && BARNX.aboard) tractorMove(dt);
       else if (BOATX && BOATX.aboard) boatMove(dt); else move(dt);
@@ -2334,6 +2344,7 @@
       drawMoored(tgt);
       if (BARNX) BARNX.draw(tgt, true);
       if (FAMX) FAMX.draw(tgt, true);
+      if (SVX) SVX.draw(tgt, true);
       drawElk();
       WOLVES.draw(ENG, T);
       POLICE.draw(ENG, T);
@@ -2393,6 +2404,7 @@
     drawMoored(eye);
     if (BARNX) BARNX.draw(eye, false);
     if (FAMX) FAMX.draw(eye, false);
+    if (SVX) SVX.draw(eye, false);
     if (island && island.landmarksMesh) {
       if (!Wd.stream) ENG.setFog(180, 620);
       ENG.draw(island.landmarksMesh, M4.id(), 0);

@@ -160,6 +160,14 @@ The people living around the start, as the owner described them. Their exact act
 - A **graphics setting** that phones can turn down.
 - **Language:** all text in the game is in **Swedish**: messages, menus, buttons, the HUD, the minigames and everything people say.
 
+### Minigame: picking kantareller at Haganäs
+- In the forest at **Haganäs / Haganäs udde** there is a minigame where the objective is to **pick mushrooms (kantareller)**.
+- **Lisa, Åsa and the elk** pick in the same area at the same time.
+- There are **plenty of kantareller**, but as everyone picks frenetically they **eventually run out**.
+- **The winner is the one who picked the most, measured in volume**, so bigger kantareller are better.
+- The kantareller **grow in clusters**. It is **fast to pick in the centre of a cluster**, but **slower once the easy ones in the middle are taken**.
+- The kantareller **vary in size**; the ones in a cluster are **typically of similar size**.
+
 ### People feel alive
 - People who are standing around should not look stiff: they get small idle animations, like shifting their weight, looking around, waving at the elk and stepping back when it comes too close.
 

@@ -580,7 +580,7 @@ const FAMILY = (() => {
     }
     function draw(eye, shadow) {
       const far = shadow ? 90 : 260;
-      for (const a of P) if (!a.inCar && Math.hypot(eye[0] - a.x, eye[2] - a.z) < far) drawPerson(a, eye, shadow);
+      for (const a of P) if (!a.inCar && !a.away && Math.hypot(eye[0] - a.x, eye[2] - a.z) < far) drawPerson(a, eye, shadow);
       drawCars(eye, shadow ? 120 : 400);
       for (const b of dropped) {
         if (Math.hypot(eye[0] - b.x, eye[2] - b.z) > far) continue;
@@ -592,7 +592,7 @@ const FAMILY = (() => {
     }
     function minimap(P2, mx, big, k) {
       for (const a of P) {
-        if (a.inCar) continue;
+        if (a.inCar || a.away) continue;
         const [x, y] = P2(a.x, a.z);
         mx.fillStyle = a.kid ? '#9fd0ff' : '#6aa8ff'; mx.strokeStyle = '#fff'; mx.lineWidth = 1;
         mx.beginPath(); mx.arc(x, y, (big ? 3 : 2.4) * Math.max(1, k * 0.5), 0, 7); mx.fill(); mx.stroke();
