@@ -12657,6 +12657,123 @@ const FAMILY = (() => {
     }
     stoneWallMesh = ENG.mesh(g);
   }
+  // ---------- the terrace (altan) on the lake side of the start house (house 2, Urban and Lisa's) ----------
+  // Built in the house's own frame (local x along the long wall, local +z = the front door side, -z = the lake side),
+  // on posts above the falling ground, with a glazed door into the house and stairs down towards the lake.
+  let terraceMesh = null;
+  const TERRACE_DECKS = [];
+  {
+    const hb = (Wd.bld || []).find(b => b.type === 'house' && Wd.family && Math.hypot(b.p[0] - Wd.family.lower[0], b.p[1] - Wd.family.lower[1]) < 3);
+    if (hb) {
+      const [hx, hz] = hb.p, cr = Math.cos(hb.r), sr = Math.sin(hb.r);
+      const W = (lx, lz) => [hx + lx * cr - lz * sr, hz + lx * sr + lz * cr];            // house-local -> world
+      const y1 = Math.max(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => hAt(...W(u * hb.w / 2, v * hb.d / 2))));
+      const B = M4.ch(M4.T(hx, y1, hz), M4.RY(-hb.r));
+      const gl = (lx, lz) => hAt(...W(lx, lz)) - y1;                                    // ground height in the frame
+      const g = new Geo();
+      const deckA = [0.52, 0.42, 0.32], deckB = [0.47, 0.38, 0.29], post = [0.42, 0.34, 0.26], white = [0.95, 0.94, 0.91];
+      const FL = 0.3, x0 = -4.7, x1 = 4.7, z0 = -hb.d / 2 - 0.13, z1 = z0 - 3.6;      // floor top, extent
+      const zc = (z0 + z1) / 2, dep = z0 - z1, wid = x1 - x0;
+      // floor boards (running along the wall), with a frame beam round the edge
+      const nb = 24;
+      for (let k = 0; k < nb; k++) {
+        const z = z0 - (k + 0.5) * dep / nb;
+        g.box(M4.mul(B, M4.T(0, FL - 0.035, z)), wid, 0.07, dep / nb - 0.012, k % 3 === 1 ? deckB : deckA);
+      }
+      g.box(M4.mul(B, M4.T(0, FL - 0.17, z1 + 0.05)), wid, 0.2, 0.1, post);
+      for (const x of [x0 + 0.05, x1 - 0.05]) g.box(M4.mul(B, M4.T(x, FL - 0.17, zc)), 0.1, 0.2, dep, post);
+      // posts down to the ground (under the outer edge and the middle)
+      for (const x of [x0 + 0.12, -1.6, 1.6, x1 - 0.12]) for (const z of [z1 + 0.12, zc]) {
+        const gy = Math.min(gl(x, z), FL - 0.3), h = FL - 0.07 - gy + 0.3;
+        g.box(M4.mul(B, M4.T(x, FL - 0.07 - h / 2, z)), 0.14, h, 0.14, post);
+      }
+      // a skirt of vertical boards hides the crawl space where the ground falls away
+      for (let x = x0 + 0.1; x < x1; x += 0.16) {
+        const gy = gl(x, z1), h = FL - 0.07 - gy;
+        if (h > 0.08) g.box(M4.mul(B, M4.T(x, FL - 0.07 - h / 2, z1 + 0.02)), 0.12, h, 0.03, deckB);
+      }
+      for (const x of [x0, x1]) for (let z = z0 - 0.1; z > z1; z -= 0.16) {
+        const gy = gl(x, z), h = FL - 0.07 - gy;
+        if (h > 0.08) g.box(M4.mul(B, M4.T(x + (x < 0 ? 0.02 : -0.02), FL - 0.07 - h / 2, z)), 0.03, h, 0.12, deckB);
+      }
+      // stairs down from the lake-side edge, beside the door
+      const sx = 2.9, sw = 1.3;
+      let n = 0, zs = z1;
+      while (n < 14) {
+        const ty = FL - (n + 1) * 0.18;
+        if (ty <= gl(sx, zs - 0.15) + 0.06) break;
+        n++; zs -= 0.28;
+      }
+      for (let k = 0; k < n; k++) {
+        const ty = FL - (k + 1) * 0.18, z = z1 - (k + 0.5) * 0.28;
+        const gy = Math.min(gl(sx, z), ty - 0.1);
+        g.box(M4.mul(B, M4.T(sx, ty - 0.03, z)), sw, 0.05, 0.3, deckA);                   // tread
+        g.box(M4.mul(B, M4.T(sx, (ty - 0.06 + gy) / 2, z + 0.13)), sw, Math.max(0.05, ty - 0.06 - gy), 0.03, deckB);   // riser
+      }
+      const zEnd = z1 - n * 0.28, yEnd = FL - n * 0.18;
+      // stringers and stair handrails
+      for (const s of [-1, 1]) {
+        const xs = sx + s * (sw / 2 + 0.04);
+        const len = Math.hypot(n * 0.28, n * 0.18), ang = Math.atan2(n * 0.18, n * 0.28);
+        g.box(M4.ch(B, M4.T(xs, (FL + yEnd) / 2 - 0.12, (z1 + zEnd) / 2), M4.RX(-ang)), 0.06, 0.24, len, post);
+        g.box(M4.ch(B, M4.T(xs, (FL + yEnd) / 2 + 0.88, (z1 + zEnd) / 2), M4.RX(-ang)), 0.07, 0.07, len + 0.1, white);
+        g.box(M4.mul(B, M4.T(xs, yEnd + 0.45, zEnd + 0.1)), 0.09, 0.9, 0.09, white);
+      }
+      // railing (white, with balusters) round the open sides, with a gap at the stairs
+      const rail = (ax, az, bx, bz) => {
+        const L = Math.hypot(bx - ax, bz - az), mx = (ax + bx) / 2, mz = (az + bz) / 2, alongX = Math.abs(bx - ax) > Math.abs(bz - az);
+        g.box(M4.mul(B, M4.T(mx, FL + 0.95, mz)), alongX ? L : 0.09, 0.07, alongX ? 0.09 : L, white);
+        g.box(M4.mul(B, M4.T(mx, FL + 0.1, mz)), alongX ? L : 0.07, 0.06, alongX ? 0.07 : L, white);
+        const nbal = Math.max(1, Math.round(L / 0.13));
+        for (let k = 0; k <= nbal; k++) {
+          const t = k / nbal, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+          g.box(M4.mul(B, M4.T(x, FL + 0.52, z)), k === 0 || k === nbal ? 0.1 : 0.045, k === 0 || k === nbal ? 1.0 : 0.85, k === 0 || k === nbal ? 0.1 : 0.045, white);
+        }
+      };
+      rail(x0 + 0.05, z0, x0 + 0.05, z1 + 0.05);
+      rail(x1 - 0.05, z0, x1 - 0.05, z1 + 0.05);
+      rail(x0 + 0.05, z1 + 0.05, sx - sw / 2 - 0.05, z1 + 0.05);
+      rail(sx + sw / 2 + 0.05, z1 + 0.05, x1 - 0.05, z1 + 0.05);
+      // glazed door into the house (between the back-wall windows)
+      const dx = 1.88, wb = 0.34;
+      const dm = M4.ch(B, M4.T(dx, wb, -hb.d / 2), M4.RY(Math.PI));
+      g.box(M4.mul(dm, M4.T(0, 1.08, 0.03)), 1.18, 2.2, 0.08, white);
+      g.box(M4.mul(dm, M4.T(0, 1.06, 0.06)), 0.98, 2.06, 0.07, white);
+      for (const [py, ph] of [[0.62, 0.78], [1.5, 0.78]]) g.box(M4.mul(dm, M4.T(0, py, 0.1)), 0.74, ph, 0.03, [0.12, 0.2, 0.27]);
+      g.box(M4.mul(dm, M4.T(0.36, 1.05, 0.13)), 0.04, 0.14, 0.05, [0.7, 0.7, 0.68]);   // handle
+      g.box(M4.mul(dm, M4.T(0, -0.02, 0.2)), 1.2, 0.05, 0.3, white);                    // threshold
+      // an outdoor table with two chairs, and Lisa's pelargoner in pots along the railing
+      const tm = M4.mul(B, M4.T(-1.8, FL, zc - 0.2));
+      g.box(M4.mul(tm, M4.T(0, 0.72, 0)), 1.4, 0.05, 0.8, [0.6, 0.48, 0.34]);
+      for (const [lx, lz] of [[-0.6, -0.32], [0.6, -0.32], [-0.6, 0.32], [0.6, 0.32]]) g.box(M4.mul(tm, M4.T(lx, 0.36, lz)), 0.06, 0.72, 0.06, [0.5, 0.4, 0.3]);
+      for (const s of [-1, 1]) {
+        const cm = M4.mul(tm, M4.T(s * 1.05, 0, 0));
+        g.box(M4.mul(cm, M4.T(0, 0.44, 0)), 0.45, 0.05, 0.45, white);
+        g.box(M4.mul(cm, M4.T(s * 0.21, 0.72, 0)), 0.04, 0.6, 0.45, white);
+        for (const [lx, lz] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) g.box(M4.mul(cm, M4.T(lx, 0.22, lz)), 0.04, 0.44, 0.04, white);
+      }
+      for (const [px, pz] of [[x0 + 0.35, z1 + 0.35], [x0 + 0.35, z0 - 0.6], [x1 - 0.35, z1 + 0.35], [sx - sw / 2 - 0.35, z1 + 0.3], [0.9, z0 - 0.35]]) {
+        const pm = M4.mul(B, M4.T(px, FL, pz));
+        g.cyl(pm, 0.13, 0.17, 0.3, 10, [0.72, 0.36, 0.22]);                                 // terracotta pot
+        g.sph(M4.ch(pm, M4.T(0, 0.42, 0), M4.S(1, 0.7, 1)), 0.24, 8, 6, [0.2, 0.42, 0.16]); // leaves
+        for (let k = 0; k < 6; k++) {
+          const a = k * 1.05 + px;
+          g.sph(M4.mul(pm, M4.T(Math.sin(a) * 0.15, 0.55 + (k % 2) * 0.06, Math.cos(a) * 0.15)), 0.075, 6, 5, k % 3 ? [0.86, 0.1, 0.12] : [0.95, 0.3, 0.38]);
+        }
+      }
+      terraceMesh = ENG.mesh(g);
+      // walkable: the floor, and the stairs as a slope down to the ground
+      const [fx, fz] = W(x0, zc), dirX = cr, dirZ = sr;
+      TERRACE_DECKS.push({ startX: fx, startZ: fz, dirX, dirZ, len: wid, halfW: dep / 2, yStart: y1 + FL, yEnd: y1 + FL, surface: 'wood' });
+      if (n > 0) {
+        const [s0x, s0z] = W(sx, z1 + 0.1), [s1x, s1z] = W(sx, zEnd);
+        const L = Math.hypot(s1x - s0x, s1z - s0z);
+        TERRACE_DECKS.push({ startX: s0x, startZ: s0z, dirX: (s1x - s0x) / L, dirZ: (s1z - s0z) / L, len: L, halfW: sw / 2, yStart: y1 + FL, yEnd: y1 + yEnd, surface: 'wood' });
+      }
+      for (const d of TERRACE_DECKS) WALK_DECKS.push(d);
+      window.__terrace = { n, y1, W, hb };
+    }
+  }
   // pasture fences: grey wooden posts with two wires
   let fenceMesh = null;
   if ((Wd.fences || []).length) {
@@ -14576,6 +14693,7 @@ const FAMILY = (() => {
       ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
       if (lakeRockMesh) ENG.draw(lakeRockMesh, M4.id(), 0);
       if (stoneWallMesh) ENG.draw(stoneWallMesh, M4.id(), 0);
+      if (terraceMesh) ENG.draw(terraceMesh, M4.id(), 0);
       if (fenceMesh) ENG.draw(fenceMesh, M4.id(), 0);
       if (island && island.landmarksMesh) ENG.draw(island.landmarksMesh, M4.id(), 0);
       if (FARMX) FARMX.draw(tgt, true);
@@ -14635,6 +14753,7 @@ const FAMILY = (() => {
     ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
     if (lakeRockMesh) ENG.draw(lakeRockMesh, M4.id(), 0);
     if (stoneWallMesh) ENG.draw(stoneWallMesh, M4.id(), 0);
+    if (terraceMesh) ENG.draw(terraceMesh, M4.id(), 0);
     if (fenceMesh) ENG.draw(fenceMesh, M4.id(), 0);
     if (FARMX) FARMX.draw(eye, false);
     if (BOATX) BOATX.draw(eye, false);
@@ -14774,7 +14893,7 @@ const FAMILY = (() => {
   mapImg.src = MAP_IMG;
 
   // Debug hooks
-  window.__elk = elk; window.__hAt = hAt;
+  window.__elk = elk; window.__hAt = hAt; window.__bld = BLD;
   window.__apples = APPLES;
   window.__police = POLICE;
   window.__wolves = WOLVES;
