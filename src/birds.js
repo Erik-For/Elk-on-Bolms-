@@ -94,48 +94,40 @@ const BIRDS = (() => {
     return out.join('');
   }
 
-  // ---------- real photographs: the lead image of each species' Wikipedia article, from Wikimedia Commons ----------
-  // Loaded in the player's browser (the APIs allow cross-origin reads); if they can't be reached the drawn birds are used.
-  const PHOTO = {};               // species name -> { url, img, ok, credit }
+  // ---------- real photographs (Wikimedia Commons, the lead photo of each species' Wikipedia article), bundled in
+  // assets/birds so they work without reaching Wikipedia; credits in assets/birds/CREDITS.md. The drawn birds above
+  // stand in only if a photo fails to load. ----------
+  const PHOTOS = {
+    'Knölsvan': ['knolsvan', 'Sanchezn', 'CC BY-SA 3.0'],
+    'Sångsvan': ['sangsvan', 'Andreas Trepte', 'CC BY-SA 2.5'],
+    'Gräsand': ['grasand', 'Richard Bartz', 'CC BY-SA 2.5'],
+    'Knipa': ['knipa', 'sbern (Flickr)', 'CC BY 2.0'],
+    'Storskrake': ['storskrake', 'Bengt Nyman', 'CC BY 2.0'],
+    'Storlom': ['storlom', 'Francesco Veronesi', 'CC BY-SA 2.0'],
+    'Skäggdopping': ['skaggdopping', 'JJ Harrison', 'CC BY-SA 3.0'],
+    'Sothöna': ['sothona', 'Alexis Lours', 'CC BY 4.0'],
+    'Kanadagås': ['kanadagas', 'USFWS Mountain-Prairie', 'Public domain'],
+    'Gråhäger': ['grahager', 'Giacomo Cimino', 'CC BY-SA 4.0'],
+    'Strandskata': ['strandskata', 'Andreas Trepte', 'CC BY-SA 2.5'],
+    'Tofsvipa': ['tofsvipa', 'Andreas Trepte', 'CC BY-SA 2.5'],
+    'Trana': ['trana', 'Andreas Trepte', 'CC BY-SA 2.5'],
+    'Fiskgjuse': ['fiskgjuse', 'Chuck Homler / Focus On Wildlife', 'CC BY-SA 4.0'],
+    'Havsörn': ['havsorn', 'Bengt Nyman', 'CC BY-SA 2.0'],
+    'Fiskmås': ['fiskmas', 'Andreas Trepte', 'CC BY-SA 2.5'],
+    'Ladusvala': ['ladusvala', 'Andreas Trepte', 'CC BY-SA 2.5']
+  };
+  const PHOTO = {};             // species name -> { url, img, ok, credit }
   let photosAsked = false;
-  const strip = h => String(h || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
   function loadPhotos() {
     if (photosAsked) return;
     photosAsked = true;
-    const titles = SP.map(sp => sp.w);
-    const u = 'https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&piprop=thumbnail|name&pithumbsize=1000&redirects=1&format=json&origin=*&titles=' + encodeURIComponent(titles.join('|'));
-    fetch(u).then(r => r.json()).then(j => {
-      const q = j.query || {}, byTitle = {};
-      for (const sp of SP) byTitle[sp.w] = sp;
-      // follow the API's title normalisation and redirects back to our species
-      for (const x of (q.normalized || [])) if (byTitle[x.from]) byTitle[x.to] = byTitle[x.from];
-      for (const x of (q.redirects || [])) if (byTitle[x.from]) byTitle[x.to] = byTitle[x.from];
-      const files = [];
-      for (const pg of Object.values(q.pages || {})) {
-        if (!pg.thumbnail) continue;
-        const sp = byTitle[pg.title];
-        if (!sp) continue;
-        const img = new Image();
-        img.referrerPolicy = 'no-referrer';
-        const rec = { url: pg.thumbnail.source, img, ok: false, file: pg.pageimage, credit: '' };
-        img.onload = () => { rec.ok = true; };
-        img.src = rec.url;
-        PHOTO[sp.n] = rec;
-        if (pg.pageimage) files.push('File:' + pg.pageimage);
-      }
-      // photographer and licence for the credit line
-      if (!files.length) return;
-      const m = 'https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo&iiprop=extmetadata&format=json&origin=*&titles=' + encodeURIComponent(files.join('|'));
-      return fetch(m).then(r => r.json()).then(j2 => {
-        for (const pg of Object.values((j2.query || {}).pages || {})) {
-          const md = pg.imageinfo && pg.imageinfo[0] && pg.imageinfo[0].extmetadata || {};
-          const fname = pg.title.replace(/^File:/, '').replace(/ /g, '_');
-          for (const rec of Object.values(PHOTO)) if (rec.file && rec.file.replace(/ /g, '_') === fname) {
-            rec.credit = 'Foto: ' + (strip(md.Artist && md.Artist.value) || 'okänd') + ' · ' + (strip(md.LicenseShortName && md.LicenseShortName.value) || 'Wikimedia Commons') + ' · Wikimedia Commons';
-          }
-        }
-      });
-    }).catch(() => { /* offline: the drawn birds stand in */ });
+    for (const [n, [file, who, lic]] of Object.entries(PHOTOS)) {
+      const img = new Image();
+      const rec = { url: 'assets/birds/' + file + '.jpg', img, ok: false, credit: 'Foto: ' + who + ' · ' + lic + ' · Wikimedia Commons' };
+      img.onload = () => { rec.ok = true; };
+      img.src = rec.url;
+      PHOTO[n] = rec;
+    }
   }
 
   const GEAR = [
@@ -209,9 +201,9 @@ const BIRDS = (() => {
     function drawMask() {
       const W = innerWidth, H = innerHeight, g = st.gear, cx = W / 2, cy = H * 0.42;
       let holes;
-      if (g.shape === 'bino') { const r = Math.min(W * 0.3, H * 0.27); holes = `<circle cx="${cx - r * 0.62}" cy="${cy}" r="${r}" fill="black"/><circle cx="${cx + r * 0.62}" cy="${cy}" r="${r}" fill="black"/>`; st.viewR = r * 1.25; }
-      else if (g.shape === 'scope') { const r = Math.min(W * 0.36, H * 0.3); holes = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="black"/>`; st.viewR = r * 0.85; }
-      else { const w = Math.min(W * 0.84, H * 0.75), h = w * 0.66; holes = `<rect x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="6" fill="black"/>`; st.viewR = w * 0.4; }
+      if (g.shape === 'bino') { const r = Math.min(W * 0.3, H * 0.27); holes = `<circle cx="${cx - r * 0.62}" cy="${cy}" r="${r}" fill="black"/><circle cx="${cx + r * 0.62}" cy="${cy}" r="${r}" fill="black"/>`; st.viewR = r * 1.25; st.holeW = r * 3.24; st.holeH = r * 2; }
+      else if (g.shape === 'scope') { const r = Math.min(W * 0.36, H * 0.3); holes = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="black"/>`; st.viewR = r * 0.85; st.holeW = st.holeH = r * 2; }
+      else { const w = Math.min(W * 0.84, H * 0.75), h = w * 0.66; holes = `<rect x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="6" fill="black"/>`; st.viewR = w * 0.4; st.holeW = w; st.holeH = h; }
       root.querySelector('#bd-mask').innerHTML = `<defs><mask id="bdm"><rect width="100%" height="100%" fill="white"/>${holes}</mask></defs><rect width="100%" height="100%" fill="#050608" mask="url(#bdm)"/>` +
         (g.shape === 'cam' ? `<g stroke="rgba(255,255,255,.7)" stroke-width="2" fill="none"><path d="M${cx - 30} ${cy}h20M${cx + 10} ${cy}h20M${cx} ${cy - 30}v20M${cx} ${cy + 10}v20"/></g>` : '');
       st.cx = cx; st.cy = cy;
@@ -312,8 +304,10 @@ const BIRDS = (() => {
       const ph = PHOTO[b.sp.n];
       if (v && ph && ph.ok) {
         // the photo through the eyepiece: framed by the gear's view, closer with the scope, drifting and shaking a little
-        const R = st.viewR * 1.35 * st.gear.zoom * (0.85 + b.dist * 0.35), asp = ph.img.naturalWidth / Math.max(1, ph.img.naturalHeight);
-        const w = 2 * R * Math.max(1, asp), h = w / asp;
+        // the whole photo fills the eyepiece (cover), only a little closer with the scope and the camera, so the bird stays in view
+        const asp = ph.img.naturalWidth / Math.max(1, ph.img.naturalHeight), k = (1 + (st.gear.zoom - 1) * 0.25) * (0.98 + b.dist * 0.08);
+        let w = st.holeW * k, h = w / asp;
+        if (h < st.holeH * k) { h = st.holeH * k; w = h * asp; }
         const dx = Math.sin(b.t * 0.4) * st.viewR * 0.06;
         if (v.dataset.sp !== b.sp.n) { v.dataset.sp = b.sp.n; v.innerHTML = `<image id="bd-img" href="${ph.url}" preserveAspectRatio="xMidYMid slice"/>`; const c = root.querySelector('#bd-credit'); if (c) c.textContent = ph.credit; }
         const im = v.querySelector('#bd-img');
