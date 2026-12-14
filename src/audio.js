@@ -120,6 +120,24 @@ const AUDIO = (() => {
     osc.start(t); osc.stop(t + d + 0.02);
   }
 
+  // a big ship's horn: two deep, slightly detuned reed tones with a slow swell and a long fade (vol 0..1)
+  function horn(vol = 0.5, dur = 2.6) {
+    if (!ensureRunning() || muted) return;
+    const t = ctx.currentTime, v = Math.max(0.0002, vol);
+    for (const [f, w] of [[73, 1], [110.5, 0.7], [146, 0.35], [74.2, 0.6]]) {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f * 0.97, t);
+      osc.frequency.linearRampToValueAtTime(f, t + 0.35);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(v * 0.16 * w, t + 0.4);
+      g.gain.setValueAtTime(v * 0.16 * w, t + dur - 0.5);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.6);
+      osc.connect(makeFilter('lowpass', 420, 0.7)).connect(g).connect(master);
+      osc.start(t); osc.stop(t + dur + 0.7);
+    }
+  }
+
   function noise(dur, freq, q, filterType, vol, delay = 0, usePink = false) {
     if (!ensureRunning() || muted || !whiteBuf) return;
     const t = ctx.currentTime + delay, d = Math.max(0.015, dur), v = Math.max(0.0002, vol);
@@ -544,7 +562,7 @@ const AUDIO = (() => {
   }
 
   return {
-    boat, slam, quack,
+    boat, slam, quack, horn,
     init, setMuted, isMuted, step, jump, land, apple, bellow,
     smash, dart, hit, starUp, escaped, busted, victory,
     wolfHowl, wolfGrowl, wolfBite, wolfYelp, fika, carAlarm, sanctuary, update,

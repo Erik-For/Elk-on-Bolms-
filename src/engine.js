@@ -1624,6 +1624,8 @@ void main() {
     glow,
     flushGlow,
     setXmas(v) { xmas = v ? 1 : 0; },
+    // change how much of the Christmas night applies to what is drawn next (e.g. floodlit ships); restore with xmasNow(null)
+    xmasNow(v) { if (gl && !inShadowPass) gl.uniform1f(U.uXmas, v == null ? xmas : v); },
     setRoom(v) { room = v ? 1 : 0; },
     setChop(v, snap) { chop = snap ? v : chop + (Math.max(0, Math.min(1, v)) - chop) * 0.03; },
     get xmas() { return xmas > 0; }

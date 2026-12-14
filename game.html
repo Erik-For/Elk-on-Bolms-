@@ -1930,6 +1930,8 @@ void main() {
     glow,
     flushGlow,
     setXmas(v) { xmas = v ? 1 : 0; },
+    // change how much of the Christmas night applies to what is drawn next (e.g. floodlit ships); restore with xmasNow(null)
+    xmasNow(v) { if (gl && !inShadowPass) gl.uniform1f(U.uXmas, v == null ? xmas : v); },
     setRoom(v) { room = v ? 1 : 0; },
     setChop(v, snap) { chop = snap ? v : chop + (Math.max(0, Math.min(1, v)) - chop) * 0.03; },
     get xmas() { return xmas > 0; }
@@ -2452,6 +2454,173 @@ const CORONET = (() => {
 })();
 
 
+// === src/ferry.js ===
+// Viking Line cruise ferries for the Coronet race: Viking Glory (and her sister Viking Grace), 1:1 scale:
+// 222.6 m long, 35.6 m beam, twelve decks of white superstructure with dark window bands, the red Viking Line
+// livery and lettering, orange lifeboats, a bridge with wings and the big rounded aft housing.
+// In Christmas mode they are dressed up as Santa Claus: a red hull with white fur trim, a black belt with a gold
+// buckle, a huge Santa hat on top, a white beard on the bow and strings of lights everywhere.
+// Local frame: bow towards +z, starboard -x... (port +x), waterline y = 0.
+const FERRY = (() => {
+  const L = 222.6, BM = 35.6, HL = L / 2, HB = BM / 2;
+  // hull outline seen from above: square stern, straight sides, a long rounded bow
+  const OUT = (() => {
+    const p = [[HB, -HL], [HB, 40], [HB - 0.6, 62], [HB - 2.2, 78], [HB - 5, 90], [HB - 9, 100], [HB - 13.5, 107], [0, HL]];
+    const r = p.map(([x, z]) => [x, z]);
+    const l = p.slice(0, -1).reverse().map(([x, z]) => [-x, z]);
+    return r.concat(l);   // counter-clockwise seen from below = clockwise from above
+  })();
+  const inset = (pts, d, zMin, zMax) => pts.map(([x, z]) => [Math.sign(x) * Math.max(0, Math.abs(x) - d), Math.max(zMin, Math.min(zMax, z))]);
+
+  function build(ENG) {
+    // extrude an outline between y0 and y1: walls with outward normals, and a top cap
+    function extrude(g, pts, y0, y1, col, cap = true, capCol) {
+      let cx = 0, cz = 0;
+      for (const [x, z] of pts) { cx += x; cz += z; }
+      cx /= pts.length; cz /= pts.length;
+      for (let i = 0; i < pts.length; i++) {
+        const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
+        if (Math.hypot(bx - ax, bz - az) < 0.01) continue;
+        let a = [ax, y0, az], b = [bx, y0, bz], c = [bx, y1, bz], d = [ax, y1, az];
+        // outward: (b - a) × (d - a) must point away from the middle
+        const nx = (b[1] - a[1]) * (d[2] - a[2]) - (b[2] - a[2]) * (d[1] - a[1]), nz = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]);
+        if (nx * ((ax + bx) / 2 - cx) + nz * ((az + bz) / 2 - cz) < 0) { [a, b, c, d] = [b, a, d, c]; }
+        g.quad(a, b, c, d, col);
+      }
+      if (cap) for (let i = 0; i < pts.length; i++) {
+        const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
+        let p = [cx, y1, cz], q = [ax, y1, az], r = [bx, y1, bz];
+        const ny = (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]);
+        if (ny < 0) [q, r] = [r, q];
+        g.tri(p, q, r, capCol || col);
+      }
+    }
+    const WHITE = [0.95, 0.95, 0.94], GLASS = [0.07, 0.1, 0.15], RED = [0.78, 0.07, 0.09], DARK = [0.16, 0.17, 0.19], DECK = [0.62, 0.6, 0.56], ORANGE = [0.98, 0.45, 0.05];
+    function ship(santa) {
+      const g = new Geo();
+      const hullCol = santa ? [0.76, 0.05, 0.06] : WHITE;
+      // hull: dark antifouling below the waterline, red boot-top, then the hull sides up to the first decks
+      extrude(g, OUT, -6.8, 0.8, DARK, false);
+      extrude(g, inset(OUT, 0.05, -HL, HL), 0.8, 2.4, RED, false);
+      extrude(g, inset(OUT, 0.1, -HL, HL), 2.4, 15.5, hullCol, true, DECK);
+      if (santa) {
+        // black belt with a gold buckle, white fur trim along the top of the hull (and round the stern)
+        extrude(g, inset(OUT, -0.25, -HL - 0.25, HL), 6.2, 9.0, [0.05, 0.05, 0.05], false);
+        for (const s of [1, -1]) {
+          g.box(M4.T(s * (HB + 0.5), 7.6, -10), 0.6, 4.4, 7.5, [0.95, 0.75, 0.15]);
+          g.box(M4.T(s * (HB + 0.6), 7.6, -10), 0.6, 2.4, 4.6, [0.05, 0.05, 0.05]);
+        }
+        extrude(g, inset(OUT, -0.7, -HL - 0.7, HL + 0.4), 14.3, 17.2, [0.98, 0.98, 0.97], true, [0.98, 0.98, 0.97]);
+        for (let z = -HL + 3; z < 95; z += 4.5) for (const s of [1, -1]) g.sph(M4.T(s * (HB + 0.4), 15.8, z), 1.9, 6, 4, [0.97, 0.97, 0.96]);
+        // a white beard round the bow
+        for (let k = 0; k < 7; k++) {
+          const a = (k - 3) * 0.16, zz = 100 + Math.cos(a * 3) * 6;
+          g.sph(M4.ch(M4.T(Math.sin(a) * 12, 10 - Math.abs(k - 3) * 0.6, zz), M4.S(4, 7.5, 3.5)), 1, 8, 6, [0.98, 0.98, 0.97]);
+        }
+      }
+      // superstructure: decks stepping back, window bands, open promenade decks
+      const decks = [[15.5, 24.5, 0.4, -106, 92], [24.5, 31.5, 0.9, -100, 82], [31.5, 37.5, 1.6, -86, 72], [37.5, 41.5, 3.5, -40, 64]];
+      for (const [y0, y1, ins, z0, z1] of decks) {
+        const o = inset(OUT, ins, z0, z1).map(([x, z]) => [x, z]);
+        extrude(g, o, y0, y1, WHITE, true, DECK);
+        // window bands on both sides
+        for (let y = y0 + 1.2; y < y1 - 1.2; y += 3.0) for (const s of [1, -1]) g.box(M4.T(s * (HB - ins + 0.08), y + 0.75, (z0 + Math.min(z1, 60)) / 2), 0.2, 1.5, Math.min(z1, 60) - z0 - 6, GLASS);
+      }
+      // the panorama lounge at the bow and the glass-fronted bridge with wings
+      extrude(g, [[HB - 3.5, 72], [HB - 7, 84], [0, 90], [-(HB - 7), 84], [-(HB - 3.5), 72]], 31.6, 37.4, GLASS, false);
+      g.box(M4.T(0, 39.5, 66), BM + 3, 4, 7, WHITE);
+      g.box(M4.T(0, 39.8, 69.6), BM + 2.6, 1.8, 0.3, GLASS);
+      g.box(M4.T(0, 41.6, 66), BM + 3.2, 0.3, 7.4, DECK);
+      // mast with radar
+      g.cyl(M4.T(0, 41.5, 58), 0.4, 0.3, 10, 8, WHITE);
+      g.box(M4.T(0, 50.5, 58), 7, 0.3, 0.6, DARK);
+      g.box(M4.T(0, 48, 58), 4, 0.4, 0.4, WHITE);
+      // the big rounded aft housing that replaces a funnel, with the red Viking Line flash
+      extrude(g, [[11, -72], [12.5, -58], [10, -42], [-10, -42], [-12.5, -58], [-11, -72]], 37.5, 47, WHITE, true, DARK);
+      if (!santa) for (const s of [1, -1]) g.box(M4.T(s * 12.1, 44, -58), 0.4, 3.5, 12, RED);
+      // lifeboats, orange and enclosed, hanging along both sides
+      for (let k = 0; k < 6; k++) for (const s of [1, -1]) {
+        const z = -48 + k * 13;
+        g.sph(M4.ch(M4.T(s * (HB + 0.6), 22.5, z), M4.S(2.0, 1.5, 5.4)), 1, 10, 6, ORANGE);
+        g.box(M4.T(s * (HB + 0.6), 23.6, z), 2.2, 0.6, 8, WHITE);
+      }
+      // stern: car deck door and the name band
+      g.box(M4.T(0, 7, -HL - 0.05), 18, 9, 0.2, [0.85, 0.85, 0.83]);
+      if (santa) {
+        // the Santa hat on top of the aft housing: red cone, white fur brim, a bobble at the tip, flopped over
+        const hm = M4.ch(M4.T(0, 47, -57), M4.RX(-0.2));
+        g.cyl(hm, 14, 2.5, 16, 24, [0.8, 0.05, 0.06]);
+        g.cyl(M4.ch(hm, M4.T(0, 15.5, 0), M4.RX(-0.9)), 2.5, 0.8, 9, 12, [0.8, 0.05, 0.06]);
+        for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; g.sph(M4.ch(hm, M4.T(Math.cos(a) * 14, 0.5, Math.sin(a) * 14)), 2.6, 6, 4, [0.98, 0.98, 0.97]); }
+        g.sph(M4.ch(hm, M4.T(0, 15.5, 0), M4.RX(-0.9), M4.T(0, 9.5, 0)), 3.2, 10, 8, [0.98, 0.98, 0.97]);
+      }
+      return ENG.mesh(g);
+    }
+    // the hull lettering as a texture (VIKING LINE in red on white, or white on the Santa red)
+    function letters(santa) {
+      const c = document.createElement('canvas');
+      c.width = 2048; c.height = 160;
+      const x = c.getContext('2d');
+      x.fillStyle = santa ? 'rgb(194,13,15)' : 'rgb(242,242,240)';
+      x.fillRect(0, 0, c.width, c.height);
+      x.fillStyle = santa ? '#fff' : 'rgb(200,18,22)';
+      x.font = 'italic 900 132px Arial, Helvetica, sans-serif';
+      x.textBaseline = 'middle'; x.textAlign = 'center';
+      x.fillText(santa ? 'GOD JUL  ·  VIKING LINE' : 'VIKING LINE', c.width / 2, c.height / 2 + 6);
+      return ENG.modelTex(c);
+    }
+    const sideMs = (() => {
+      // two quads on the hull sides, text reading from bow to stern on both sides is fine: like on the real ship
+      const g = new Geo(), y0 = 4.0, y1 = 13.2, zA = -66, zB = 34, x = HB + 0.12;
+      g.quad([x, y0, zB], [x, y0, zA], [x, y1, zA], [x, y1, zB], [1, 1, 1], [[0, 1], [1, 1], [1, 0], [0, 0]]);
+      g.quad([-x, y0, zA], [-x, y0, zB], [-x, y1, zB], [-x, y1, zA], [1, 1, 1], [[0, 1], [1, 1], [1, 0], [0, 0]]);
+      return ENG.mesh(g);
+    })();
+    const M = { plain: ship(false), santa: ship(true) };
+    const TX = { plain: null, santa: null };
+    // the lights: windows at night and, at Christmas, strings of coloured bulbs along the decks
+    const LIGHTS = (() => {
+      const pts = [];
+      for (let z = -100; z < 60; z += 3.2) for (const s of [1, -1]) for (const y of [17.6, 20.6, 26.6, 29.6, 33.6]) {
+        const ins = y < 24.5 ? 0.4 : y < 31.5 ? 0.9 : 1.6;
+        if (z < (y < 24.5 ? -104 : y < 31.5 ? -98 : -84)) continue;
+        pts.push([s * (HB - ins + 0.35), y, z, 0]);
+      }
+      const string = [];
+      for (let z = -HL + 2; z < 104; z += 2.4) for (const s of [1, -1]) string.push([s * (HB + 1.2), 17.6, z, 1 + (Math.floor(z / 2.4) & 3)]);
+      for (let k = 0; k < 60; k++) { const t = k / 60; string.push([0, 41.6 + t * 8.5 * (1 - t) * 4, 66 - t * 120, 1 + (k & 3)]); }   // dressed overall, bow to stern
+      return { win: pts, string };
+    })();
+    const COLS = [[1, 0.78, 0.45], [1, 0.2, 0.15], [0.25, 0.9, 0.3], [1, 0.85, 0.25], [0.35, 0.55, 1]];
+    function draw(Mx, shadow, eyeDist) {
+      const santa = ENG.xmas;
+      // at night the ferry is floodlit, so it is drawn in a much softer night than the sea around it
+      if (santa && !shadow) ENG.xmasNow(0.3);
+      ENG.draw(santa ? M.santa : M.plain, Mx, 0);
+      if (shadow) return;
+      const k = santa ? 'santa' : 'plain';
+      if (!TX[k]) TX[k] = letters(santa);
+      ENG.bindModelTex(TX[k]);
+      ENG.draw(sideMs, Mx, 6);
+      if (santa) ENG.xmasNow(null);
+      if (!santa || eyeDist > 2600) return;
+      // night: lit windows and the Christmas lights
+      const step = eyeDist > 900 ? 3 : 1;
+      for (let i = 0; i < LIGHTS.win.length; i += step) {
+        const p = LIGHTS.win[i];
+        ENG.glow(Mx[0] * p[0] + Mx[4] * p[1] + Mx[8] * p[2] + Mx[12], Mx[1] * p[0] + Mx[5] * p[1] + Mx[9] * p[2] + Mx[13], Mx[2] * p[0] + Mx[6] * p[1] + Mx[10] * p[2] + Mx[14], 1.5 * step, 0.6, 0.45, 0.25);
+      }
+      for (let i = 0; i < LIGHTS.string.length; i += step) {
+        const p = LIGHTS.string[i], c = COLS[p[3]];
+        ENG.glow(Mx[0] * p[0] + Mx[4] * p[1] + Mx[8] * p[2] + Mx[12], Mx[1] * p[0] + Mx[5] * p[1] + Mx[9] * p[2] + Mx[13], Mx[2] * p[0] + Mx[6] * p[1] + Mx[10] * p[2] + Mx[14], 1.3 * Math.sqrt(step), c[0], c[1], c[2]);
+      }
+    }
+    return { draw, L, BM };
+  }
+  return { build, L, BM };
+})();
+
+
 // === src/race.js ===
 // Minigame: the Coronet 32 Oceanfarer race in the Stockholm archipelago.
 // Board the Coronet moored in the bay north of Hjärtsvik and you are taken to the outer archipelago: granite islands
@@ -2462,6 +2631,18 @@ const RACE = (() => {
     const { skyMesh, waterMesh, models, say, K, audioIdle, drawElkSeated } = o;
     const B = CORONET.build(ENG);
     const S = 0.7;   // course scale
+
+    // ---------- the traffic separation scheme (trafiksepareringssystem) across the open fjärd ----------
+    // Two one-way lanes running east-west with a separation zone between them, used by the big Viking Line ferries
+    // between Stockholm and Åbo. Eastbound ships keep to the southern lane, westbound to the northern (keep right).
+    // In course units (× S for metres): centre line z, half width of the whole scheme, lane centres.
+    const TSS = { z: -1080, half: 150, sep: 30, lanes: [-990, -1170] };
+    // the ferries in the lanes: Viking Glory eastbound in the southern lane, Viking Grace westbound in the northern
+    const FERRIES = [
+      { name: 'Viking Glory', dir: 1, z: TSS.lanes[0] * S, x: -900, v: 11.5, hornCd: 0, arranged: false },
+      { name: 'Viking Grace', dir: -1, z: TSS.lanes[1] * S, x: 1400, v: 11.0, hornCd: 0, arranged: false },
+    ];
+    const FERRY_RANGE = 2600;           // they sail from beyond the horizon to beyond the horizon, then come round again
 
     // ---------- noise ----------
     const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -2474,12 +2655,13 @@ const RACE = (() => {
     // ---------- islands (x, z, radius, height, name) ----------
     const ISL = [
       [0, -600, 180, 14, 'Storholmen'], [500, -150, 120, 9, 'Lilla Kalvö'], [-400, -250, 115, 11, 'Granskär'],
-      [350, -900, 150, 12, 'Furuö'], [-300, -1050, 110, 8, 'Tallholmen'], [900, -600, 200, 16, 'Älgö'],
+      [230, -730, 150, 12, 'Furuö'], [-350, -700, 110, 8, 'Tallholmen'], [900, -600, 200, 16, 'Älgö'],
       [-900, -700, 160, 10, 'Ramsö'], [80, -1780, 260, 18, 'Stora Möja'], [-200, 380, 220, 13, 'Svinö'],
       [-1250, -250, 230, 15, 'Lökaö'], [1300, -100, 210, 14, 'Ekholmen'],
     ].map(([x, z, r, h, n], k) => ({ x: x * S, z: z * S, r: r * S, h, n, seed: k * 13.7 + 2 }));
     // gate centres: start / finish first; the course runs clockwise around the inner islands
-    const GATES = [[0, -80], [330, -420], [620, -760], [450, -1200], [-300, -1300], [-620, -1000], [-700, -420], [-560, -60]].map(([x, z]) => [x * S, z * S]);
+    // (the north leg crosses the shipping lanes of the traffic separation scheme twice: out on the east side, back on the west)
+    const GATES = [[0, -80], [330, -420], [620, -760], [480, -1380], [-300, -1420], [-640, -880], [-700, -420], [-560, -60]].map(([x, z]) => [x * S, z * S]);
     const segDist = (px, pz, a, b) => {
       const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (pz - a[1]) * dz) / L));
       return Math.hypot(px - a[0] - t * dx, pz - a[1] - t * dz);
@@ -2488,7 +2670,7 @@ const RACE = (() => {
     // skerries: little bare rocks dotted about, kept off the racing line
     for (let k = 0; k < 70; k++) {
       const x = (hash(k, 1) - 0.5) * 2600 * S, z = (hash(k, 2) - 0.75) * 2600 * S;
-      if (courseDist(x, z) < 55 || ISL.some(i => Math.hypot(i.x - x, i.z - z) < i.r + 25)) continue;
+      if (courseDist(x, z) < 55 || ISL.some(i => Math.hypot(i.x - x, i.z - z) < i.r + 25) || Math.abs(z / S - TSS.z) < TSS.half + 40) continue;
       ISL.push({ x, z, r: (8 + hash(k, 3) * 22), h: 1.2 + hash(k, 4) * 2.5, n: '', seed: k * 3.1 + 100, skerry: true });
     }
     function edgeR(I, a) { return I.r * (0.86 + 0.32 * fbm(Math.cos(a) * 1.7 + I.seed, Math.sin(a) * 1.7 + I.seed)); }
@@ -2570,6 +2752,7 @@ const RACE = (() => {
       for (let k = 0; k < 46; k++) {
         const a = k / 46 * Math.PI * 2 + hash(k, 7) * 0.1, d = (1700 + hash(k, 8) * 900), x = Math.cos(a) * d, z = -600 * S + Math.sin(a) * d;
         const w = 120 + hash(k, 9) * 380, hh = 8 + hash(k, 10) * 22;
+        if (Math.abs(z - TSS.z * S) < 260) continue;   // keep the shipping lanes open out to the horizon
         g.box(M4.ch(M4.T(x, hh * 0.25 - 2, z), M4.RY(a)), w, hh * 0.5, w * 0.35, [0.32, 0.38, 0.3]);
         g.box(M4.ch(M4.T(x, hh * 0.65 - 2, z), M4.RY(a)), w * 0.75, hh * 0.5, w * 0.25, [0.2, 0.3, 0.2]);
       }
@@ -2707,7 +2890,20 @@ const RACE = (() => {
     // ---------- chop: a few crossing wave trains (metres), much bigger out on the open fjärd ----------
     function waveH(x, z, t) {
       const r = rough(x, z);
-      return (1 + 2.0 * r) * waveBase(x, z, t) + r * (0.6 * Math.sin(x * 0.11 - z * 0.13 + t * 0.95) + 0.33 * Math.sin(z * 0.17 + x * 0.04 - t * 1.15));
+      return ferryWake(x, z, t) + (1 + 2.0 * r) * waveBase(x, z, t) + r * (0.6 * Math.sin(x * 0.11 - z * 0.13 + t * 0.95) + 0.33 * Math.sin(z * 0.17 + x * 0.04 - t * 1.15));
+    }
+    // the big ferries push a bow wave and leave a broad V of wake behind them
+    function ferryWake(x, z, t) {
+      let h = 0;
+      for (const f of FERRIES) {
+        const along = (x - f.x) * f.dir, lat = Math.abs(z - f.z);
+        if (along > 130 || along < -700 || lat > 260) continue;
+        if (along > 0) { h += 0.9 * Math.exp(-((along - 112) ** 2) / 120) * Math.max(0, 1 - lat / 30); continue; }   // bow wave
+        const behind = -along, edge = 18 + behind * 0.34;                               // Kelvin wedge
+        const k = Math.max(0, 1 - Math.abs(lat - edge) / 22) * Math.max(0, 1 - behind / 700);
+        h += 1.1 * k * Math.sin(behind * 0.16 - t * 2.4) + 0.35 * Math.max(0, 1 - lat / edge) * Math.max(0, 1 - behind / 300) * Math.sin(lat * 0.5 + t * 3);
+      }
+      return h;
     }
     function waveBase(x, z, t) {
       return 0.26 * Math.sin(x * 0.21 + z * 0.05 + t * 1.25) + 0.2 * Math.sin(z * 0.27 - x * 0.08 - t * 1.6)
@@ -2985,11 +3181,73 @@ const RACE = (() => {
           return;
         }
       }
+      for (const f of FERRIES) {
+        // the ferry as a box (with a rounded bow): push the Coronet out sideways, and it hurts
+        const lx = (b.x - f.x) * f.dir, lz = b.z - f.z;
+        const hl = FB.L / 2 + 4, hb = FB.BM / 2 + 3 - (lx > FB.L / 2 - 40 ? (lx - (FB.L / 2 - 40)) * 0.38 : 0);
+        if (lx > -hl && lx < hl && Math.abs(lz) < hb) {
+          const outZ = hb - Math.abs(lz), outX = hl - Math.abs(lx);
+          if (outZ < outX) b.z += Math.sign(lz || 1) * outZ; else b.x += Math.sign(lx) * f.dir * outX;
+          if (b.hitCd <= 0) {
+            b.hitCd = 3; AUDIO.slam(1); ENG.particles.burst(b.x, 0.6, b.z, 20, [0.95, 0.97, 1], 5, 0.5, 1, 10);
+            say(`Bom! Du krockade med ${f.name}! Den rubbas inte en millimeter, men din Coronet fick sig en smäll.`, 3200);
+          }
+          b.v *= -0.25; b.vs = Math.sign(lz || 1) * 2;
+        }
+      }
       for (const n of NPCS) {
         const d = Math.hypot(n.x - b.x, n.z - b.z), R = n.kind === 'steamer' ? 13 : n.kind === 'kayak' ? 4 : 7;
         if (d < R + 3) { const k = (R + 3 - d) / Math.max(0.1, d); b.x -= (n.x - b.x) * k; b.z -= (n.z - b.z) * k; b.v *= 0.5; }
       }
     }
+    // ---------- the shipping lanes: ferries, their horns, and the buoys that mark the separation zone ----------
+    const FB = FERRY.build(ENG);
+    const tssBuoyMs = (() => {
+      // yellow special marks with an X topmark along both edges of the separation zone
+      const g = new Geo(), Y = [0.98, 0.8, 0.1];
+      g.cyl(M4.T(0, -0.6, 0), 0.9, 0.7, 2.4, 14, Y);
+      g.cyl(M4.T(0, 1.8, 0), 0.12, 0.12, 2.6, 6, Y);
+      g.box(M4.ch(M4.T(0, 4.4, 0), M4.RZ(0.785)), 0.2, 1.3, 0.2, Y);
+      g.box(M4.ch(M4.T(0, 4.4, 0), M4.RZ(-0.785)), 0.2, 1.3, 0.2, Y);
+      return ENG.mesh(g);
+    })();
+    const TSS_BUOYS = [];
+    for (let x = -2200; x <= 2200; x += 260) for (const zz of [TSS.z - TSS.sep, TSS.z + TSS.sep]) TSS_BUOYS.push([x + (zz > TSS.z ? 130 : 0), zz * S]);
+    function ferryMatrix(f) {
+      const roll = Math.sin(b.t * 0.35 + f.dir) * 0.006;
+      return M4.ch(M4.T(f.x, -0.2 + Math.sin(b.t * 0.5 + f.dir * 2) * 0.12, f.z), M4.RY(f.dir > 0 ? Math.PI / 2 : -Math.PI / 2), M4.RZ(roll));
+    }
+    function ferries(dt) {
+      const inTss = Math.abs(b.z - TSS.z * S) < (TSS.half + 10) * S;
+      if (inTss && !st.tssSaid) {
+        st.tssSaid = true;
+        say('Trafikseparering! Här går Viking Line-färjorna mellan Stockholm och Åbo. Korsa farlederna rakt, och väj för färjorna, de är enorma!', 5200);
+      }
+      if (Math.abs(b.z - TSS.z * S) > (TSS.half + 120) * S) st.tssSaid = false;
+      for (const f of FERRIES) {
+        f.x += f.dir * f.v * dt;
+        if (f.x * f.dir > FERRY_RANGE) f.x = -f.dir * FERRY_RANGE;
+        // Make sure a ferry is coming when the Coronet crosses its lane: when the boat heads for the lane, move the
+        // ferry (while it is still far out of sight) so that it reaches the crossing at about the same time.
+        const toLane = Math.abs(b.z - f.z);
+        if (toLane > 650) f.arranged = false;
+        else if (!f.arranged && toLane < 520) {
+          f.arranged = true;
+          const eta = toLane / Math.max(7, Math.abs(b.v)) + 4 + Math.random() * 8;
+          const nx = b.x - f.dir * (f.v * eta + FB.L * 0.3);
+          if (Math.abs(f.x - b.x) > 1400 && Math.abs(nx - b.x) > 300) f.x = nx;
+        }
+        // the horn when the Coronet is in her way
+        f.hornCd = Math.max(0, f.hornCd - dt);
+        const ahead = (b.x - f.x) * f.dir, lat = Math.abs(b.z - f.z);
+        if (f.hornCd <= 0 && ahead > 60 && ahead < 650 && lat < 60) {
+          f.hornCd = 14;
+          AUDIO.horn && AUDIO.horn(Math.max(0.25, 0.9 - ahead / 900));
+          say(`${f.name}: TUUUUUT! TUUUUUT! (${ENG.xmas ? 'Tomtefärjan' : 'Färjan'} tutar åt dig att hålla undan!)`, 3200);
+        }
+      }
+    }
+
     function physics(dt) {
       // keyboard: W/S both levers, Q/Z port, E/C starboard, A/D wheel, X neutral
       const lev = (key, d) => K[key] ? d * dt * 0.7 : 0;
@@ -3169,7 +3427,12 @@ const RACE = (() => {
           if (n.crewI >= 0) HUMAN.draw(CREW[n.crewI], M4.ch(Mn, M4.T(...off)), dist, shadow);
         }
       }
+      for (const f of FERRIES) {
+        const d = Math.hypot(f.x - eye[0], f.z - eye[2]);
+        if (d < 3200) FB.draw(ferryMatrix(f), shadow, d);
+      }
       if (shadow) return;
+      for (const [x, z] of TSS_BUOYS) if (Math.abs(x - eye[0]) < 1500 && Math.abs(z - eye[2]) < 1500) ENG.draw(tssBuoyMs, M4.T(x, Math.sin(b.t * 1.3 + x) * 0.12 + waveH(x, z, b.t) * 0.3, z), 0);
       GATES.forEach((g, i) => {
         if (Math.hypot(g[0] - eye[0], g[1] - eye[2]) > 1500) return;
         const d = gateDir[i], r = [d[1], -d[0]];   // right of the course direction
@@ -3182,7 +3445,7 @@ const RACE = (() => {
     }
 
     function frame(dt, w, h, T) {
-      physics(dt); npcs(dt); assignCrews(dt); flocks(dt); gates(dt);
+      physics(dt); npcs(dt); assignCrews(dt); flocks(dt); gates(dt); ferries(dt);
       AUDIO.boat({ on: true, rpmL: rpm(b.rpmL), rpmR: rpm(b.rpmR), loadL: Math.abs(b.thrL), loadR: Math.abs(b.thrR), speed: Math.abs(b.v) });
       ENG.particles.update(dt);
       if (audioIdle) audioIdle(dt);
@@ -3214,7 +3477,7 @@ const RACE = (() => {
       hudUpdate();
     }
 
-    return { start, exit, frame, get active() { return st.active; }, state: b, race: st, heightAt, GATES, FLOCKS };
+    return { start, exit, frame, get active() { return st.active; }, state: b, race: st, heightAt, GATES, FLOCKS, FERRIES, TSS };
   }
   return { create };
 })();
@@ -8284,6 +8547,24 @@ const AUDIO = (() => {
     osc.start(t); osc.stop(t + d + 0.02);
   }
 
+  // a big ship's horn: two deep, slightly detuned reed tones with a slow swell and a long fade (vol 0..1)
+  function horn(vol = 0.5, dur = 2.6) {
+    if (!ensureRunning() || muted) return;
+    const t = ctx.currentTime, v = Math.max(0.0002, vol);
+    for (const [f, w] of [[73, 1], [110.5, 0.7], [146, 0.35], [74.2, 0.6]]) {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f * 0.97, t);
+      osc.frequency.linearRampToValueAtTime(f, t + 0.35);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(v * 0.16 * w, t + 0.4);
+      g.gain.setValueAtTime(v * 0.16 * w, t + dur - 0.5);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.6);
+      osc.connect(makeFilter('lowpass', 420, 0.7)).connect(g).connect(master);
+      osc.start(t); osc.stop(t + dur + 0.7);
+    }
+  }
+
   function noise(dur, freq, q, filterType, vol, delay = 0, usePink = false) {
     if (!ensureRunning() || muted || !whiteBuf) return;
     const t = ctx.currentTime + delay, d = Math.max(0.015, dur), v = Math.max(0.0002, vol);
@@ -8708,7 +8989,7 @@ const AUDIO = (() => {
   }
 
   return {
-    boat, slam, quack,
+    boat, slam, quack, horn,
     init, setMuted, isMuted, step, jump, land, apple, bellow,
     smash, dart, hit, starUp, escaped, busted, victory,
     wolfHowl, wolfGrowl, wolfBite, wolfYelp, fika, carAlarm, sanctuary, update,

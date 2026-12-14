@@ -128,6 +128,8 @@ The people living around the start, as the owner described them. Their exact act
 - **Boarding:** swim out to it or take the other (rowing) boat to it. Climbing aboard **teleports you to the Stockholm archipelago**.
 - **Driving:** you drive the Coronet around using the **twin engine throttles** and the **steering wheel**.
 - **Leaning in turns:** the boat leans **into** the turn, as a real planing boat does, not outwards.
+- **The traffic separation scheme (trafiksepareringssystem):** out on the open fjärd the course now has to cross the shipping lanes where the **Viking Line ferries** go. A **giant Viking Glory** (and her sister) sails through and can be a bit in the way, so you have to navigate around it. Islands are moved where needed to make room for the lanes.
+- **In winter (Christmas) mode the ferry is dressed up as Santa Claus**; otherwise it looks like a normal Viking Line ferry.
 - **The race:** a **race track that goes around some islands**, which you are supposed to finish.
 - **More action:** the race shouldn't feel empty.
   - **Engines:** both are **diesels that top out at 3,900 rpm**, giving a **top speed of 34 knots**. They **roar** (not too loud), the sound varies with rpm, and a **turbo whir is clearly heard above about 3,000 rpm**.

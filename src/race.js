@@ -8,6 +8,18 @@ const RACE = (() => {
     const B = CORONET.build(ENG);
     const S = 0.7;   // course scale
 
+    // ---------- the traffic separation scheme (trafiksepareringssystem) across the open fjärd ----------
+    // Two one-way lanes running east-west with a separation zone between them, used by the big Viking Line ferries
+    // between Stockholm and Åbo. Eastbound ships keep to the southern lane, westbound to the northern (keep right).
+    // In course units (× S for metres): centre line z, half width of the whole scheme, lane centres.
+    const TSS = { z: -1080, half: 150, sep: 30, lanes: [-990, -1170] };
+    // the ferries in the lanes: Viking Glory eastbound in the southern lane, Viking Grace westbound in the northern
+    const FERRIES = [
+      { name: 'Viking Glory', dir: 1, z: TSS.lanes[0] * S, x: -900, v: 11.5, hornCd: 0, arranged: false },
+      { name: 'Viking Grace', dir: -1, z: TSS.lanes[1] * S, x: 1400, v: 11.0, hornCd: 0, arranged: false },
+    ];
+    const FERRY_RANGE = 2600;           // they sail from beyond the horizon to beyond the horizon, then come round again
+
     // ---------- noise ----------
     const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
     function vnoise(x, y) {
@@ -19,12 +31,13 @@ const RACE = (() => {
     // ---------- islands (x, z, radius, height, name) ----------
     const ISL = [
       [0, -600, 180, 14, 'Storholmen'], [500, -150, 120, 9, 'Lilla Kalvö'], [-400, -250, 115, 11, 'Granskär'],
-      [350, -900, 150, 12, 'Furuö'], [-300, -1050, 110, 8, 'Tallholmen'], [900, -600, 200, 16, 'Älgö'],
+      [230, -730, 150, 12, 'Furuö'], [-350, -700, 110, 8, 'Tallholmen'], [900, -600, 200, 16, 'Älgö'],
       [-900, -700, 160, 10, 'Ramsö'], [80, -1780, 260, 18, 'Stora Möja'], [-200, 380, 220, 13, 'Svinö'],
       [-1250, -250, 230, 15, 'Lökaö'], [1300, -100, 210, 14, 'Ekholmen'],
     ].map(([x, z, r, h, n], k) => ({ x: x * S, z: z * S, r: r * S, h, n, seed: k * 13.7 + 2 }));
     // gate centres: start / finish first; the course runs clockwise around the inner islands
-    const GATES = [[0, -80], [330, -420], [620, -760], [450, -1200], [-300, -1300], [-620, -1000], [-700, -420], [-560, -60]].map(([x, z]) => [x * S, z * S]);
+    // (the north leg crosses the shipping lanes of the traffic separation scheme twice: out on the east side, back on the west)
+    const GATES = [[0, -80], [330, -420], [620, -760], [480, -1380], [-300, -1420], [-640, -880], [-700, -420], [-560, -60]].map(([x, z]) => [x * S, z * S]);
     const segDist = (px, pz, a, b) => {
       const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (pz - a[1]) * dz) / L));
       return Math.hypot(px - a[0] - t * dx, pz - a[1] - t * dz);
@@ -33,7 +46,7 @@ const RACE = (() => {
     // skerries: little bare rocks dotted about, kept off the racing line
     for (let k = 0; k < 70; k++) {
       const x = (hash(k, 1) - 0.5) * 2600 * S, z = (hash(k, 2) - 0.75) * 2600 * S;
-      if (courseDist(x, z) < 55 || ISL.some(i => Math.hypot(i.x - x, i.z - z) < i.r + 25)) continue;
+      if (courseDist(x, z) < 55 || ISL.some(i => Math.hypot(i.x - x, i.z - z) < i.r + 25) || Math.abs(z / S - TSS.z) < TSS.half + 40) continue;
       ISL.push({ x, z, r: (8 + hash(k, 3) * 22), h: 1.2 + hash(k, 4) * 2.5, n: '', seed: k * 3.1 + 100, skerry: true });
     }
     function edgeR(I, a) { return I.r * (0.86 + 0.32 * fbm(Math.cos(a) * 1.7 + I.seed, Math.sin(a) * 1.7 + I.seed)); }
@@ -115,6 +128,7 @@ const RACE = (() => {
       for (let k = 0; k < 46; k++) {
         const a = k / 46 * Math.PI * 2 + hash(k, 7) * 0.1, d = (1700 + hash(k, 8) * 900), x = Math.cos(a) * d, z = -600 * S + Math.sin(a) * d;
         const w = 120 + hash(k, 9) * 380, hh = 8 + hash(k, 10) * 22;
+        if (Math.abs(z - TSS.z * S) < 260) continue;   // keep the shipping lanes open out to the horizon
         g.box(M4.ch(M4.T(x, hh * 0.25 - 2, z), M4.RY(a)), w, hh * 0.5, w * 0.35, [0.32, 0.38, 0.3]);
         g.box(M4.ch(M4.T(x, hh * 0.65 - 2, z), M4.RY(a)), w * 0.75, hh * 0.5, w * 0.25, [0.2, 0.3, 0.2]);
       }
@@ -252,7 +266,20 @@ const RACE = (() => {
     // ---------- chop: a few crossing wave trains (metres), much bigger out on the open fjärd ----------
     function waveH(x, z, t) {
       const r = rough(x, z);
-      return (1 + 2.0 * r) * waveBase(x, z, t) + r * (0.6 * Math.sin(x * 0.11 - z * 0.13 + t * 0.95) + 0.33 * Math.sin(z * 0.17 + x * 0.04 - t * 1.15));
+      return ferryWake(x, z, t) + (1 + 2.0 * r) * waveBase(x, z, t) + r * (0.6 * Math.sin(x * 0.11 - z * 0.13 + t * 0.95) + 0.33 * Math.sin(z * 0.17 + x * 0.04 - t * 1.15));
+    }
+    // the big ferries push a bow wave and leave a broad V of wake behind them
+    function ferryWake(x, z, t) {
+      let h = 0;
+      for (const f of FERRIES) {
+        const along = (x - f.x) * f.dir, lat = Math.abs(z - f.z);
+        if (along > 130 || along < -700 || lat > 260) continue;
+        if (along > 0) { h += 0.9 * Math.exp(-((along - 112) ** 2) / 120) * Math.max(0, 1 - lat / 30); continue; }   // bow wave
+        const behind = -along, edge = 18 + behind * 0.34;                               // Kelvin wedge
+        const k = Math.max(0, 1 - Math.abs(lat - edge) / 22) * Math.max(0, 1 - behind / 700);
+        h += 1.1 * k * Math.sin(behind * 0.16 - t * 2.4) + 0.35 * Math.max(0, 1 - lat / edge) * Math.max(0, 1 - behind / 300) * Math.sin(lat * 0.5 + t * 3);
+      }
+      return h;
     }
     function waveBase(x, z, t) {
       return 0.26 * Math.sin(x * 0.21 + z * 0.05 + t * 1.25) + 0.2 * Math.sin(z * 0.27 - x * 0.08 - t * 1.6)
@@ -530,11 +557,73 @@ const RACE = (() => {
           return;
         }
       }
+      for (const f of FERRIES) {
+        // the ferry as a box (with a rounded bow): push the Coronet out sideways, and it hurts
+        const lx = (b.x - f.x) * f.dir, lz = b.z - f.z;
+        const hl = FB.L / 2 + 4, hb = FB.BM / 2 + 3 - (lx > FB.L / 2 - 40 ? (lx - (FB.L / 2 - 40)) * 0.38 : 0);
+        if (lx > -hl && lx < hl && Math.abs(lz) < hb) {
+          const outZ = hb - Math.abs(lz), outX = hl - Math.abs(lx);
+          if (outZ < outX) b.z += Math.sign(lz || 1) * outZ; else b.x += Math.sign(lx) * f.dir * outX;
+          if (b.hitCd <= 0) {
+            b.hitCd = 3; AUDIO.slam(1); ENG.particles.burst(b.x, 0.6, b.z, 20, [0.95, 0.97, 1], 5, 0.5, 1, 10);
+            say(`Bom! Du krockade med ${f.name}! Den rubbas inte en millimeter, men din Coronet fick sig en smäll.`, 3200);
+          }
+          b.v *= -0.25; b.vs = Math.sign(lz || 1) * 2;
+        }
+      }
       for (const n of NPCS) {
         const d = Math.hypot(n.x - b.x, n.z - b.z), R = n.kind === 'steamer' ? 13 : n.kind === 'kayak' ? 4 : 7;
         if (d < R + 3) { const k = (R + 3 - d) / Math.max(0.1, d); b.x -= (n.x - b.x) * k; b.z -= (n.z - b.z) * k; b.v *= 0.5; }
       }
     }
+    // ---------- the shipping lanes: ferries, their horns, and the buoys that mark the separation zone ----------
+    const FB = FERRY.build(ENG);
+    const tssBuoyMs = (() => {
+      // yellow special marks with an X topmark along both edges of the separation zone
+      const g = new Geo(), Y = [0.98, 0.8, 0.1];
+      g.cyl(M4.T(0, -0.6, 0), 0.9, 0.7, 2.4, 14, Y);
+      g.cyl(M4.T(0, 1.8, 0), 0.12, 0.12, 2.6, 6, Y);
+      g.box(M4.ch(M4.T(0, 4.4, 0), M4.RZ(0.785)), 0.2, 1.3, 0.2, Y);
+      g.box(M4.ch(M4.T(0, 4.4, 0), M4.RZ(-0.785)), 0.2, 1.3, 0.2, Y);
+      return ENG.mesh(g);
+    })();
+    const TSS_BUOYS = [];
+    for (let x = -2200; x <= 2200; x += 260) for (const zz of [TSS.z - TSS.sep, TSS.z + TSS.sep]) TSS_BUOYS.push([x + (zz > TSS.z ? 130 : 0), zz * S]);
+    function ferryMatrix(f) {
+      const roll = Math.sin(b.t * 0.35 + f.dir) * 0.006;
+      return M4.ch(M4.T(f.x, -0.2 + Math.sin(b.t * 0.5 + f.dir * 2) * 0.12, f.z), M4.RY(f.dir > 0 ? Math.PI / 2 : -Math.PI / 2), M4.RZ(roll));
+    }
+    function ferries(dt) {
+      const inTss = Math.abs(b.z - TSS.z * S) < (TSS.half + 10) * S;
+      if (inTss && !st.tssSaid) {
+        st.tssSaid = true;
+        say('Trafikseparering! Här går Viking Line-färjorna mellan Stockholm och Åbo. Korsa farlederna rakt, och väj för färjorna, de är enorma!', 5200);
+      }
+      if (Math.abs(b.z - TSS.z * S) > (TSS.half + 120) * S) st.tssSaid = false;
+      for (const f of FERRIES) {
+        f.x += f.dir * f.v * dt;
+        if (f.x * f.dir > FERRY_RANGE) f.x = -f.dir * FERRY_RANGE;
+        // Make sure a ferry is coming when the Coronet crosses its lane: when the boat heads for the lane, move the
+        // ferry (while it is still far out of sight) so that it reaches the crossing at about the same time.
+        const toLane = Math.abs(b.z - f.z);
+        if (toLane > 650) f.arranged = false;
+        else if (!f.arranged && toLane < 520) {
+          f.arranged = true;
+          const eta = toLane / Math.max(7, Math.abs(b.v)) + 4 + Math.random() * 8;
+          const nx = b.x - f.dir * (f.v * eta + FB.L * 0.3);
+          if (Math.abs(f.x - b.x) > 1400 && Math.abs(nx - b.x) > 300) f.x = nx;
+        }
+        // the horn when the Coronet is in her way
+        f.hornCd = Math.max(0, f.hornCd - dt);
+        const ahead = (b.x - f.x) * f.dir, lat = Math.abs(b.z - f.z);
+        if (f.hornCd <= 0 && ahead > 60 && ahead < 650 && lat < 60) {
+          f.hornCd = 14;
+          AUDIO.horn && AUDIO.horn(Math.max(0.25, 0.9 - ahead / 900));
+          say(`${f.name}: TUUUUUT! TUUUUUT! (${ENG.xmas ? 'Tomtefärjan' : 'Färjan'} tutar åt dig att hålla undan!)`, 3200);
+        }
+      }
+    }
+
     function physics(dt) {
       // keyboard: W/S both levers, Q/Z port, E/C starboard, A/D wheel, X neutral
       const lev = (key, d) => K[key] ? d * dt * 0.7 : 0;
@@ -714,7 +803,12 @@ const RACE = (() => {
           if (n.crewI >= 0) HUMAN.draw(CREW[n.crewI], M4.ch(Mn, M4.T(...off)), dist, shadow);
         }
       }
+      for (const f of FERRIES) {
+        const d = Math.hypot(f.x - eye[0], f.z - eye[2]);
+        if (d < 3200) FB.draw(ferryMatrix(f), shadow, d);
+      }
       if (shadow) return;
+      for (const [x, z] of TSS_BUOYS) if (Math.abs(x - eye[0]) < 1500 && Math.abs(z - eye[2]) < 1500) ENG.draw(tssBuoyMs, M4.T(x, Math.sin(b.t * 1.3 + x) * 0.12 + waveH(x, z, b.t) * 0.3, z), 0);
       GATES.forEach((g, i) => {
         if (Math.hypot(g[0] - eye[0], g[1] - eye[2]) > 1500) return;
         const d = gateDir[i], r = [d[1], -d[0]];   // right of the course direction
@@ -727,7 +821,7 @@ const RACE = (() => {
     }
 
     function frame(dt, w, h, T) {
-      physics(dt); npcs(dt); assignCrews(dt); flocks(dt); gates(dt);
+      physics(dt); npcs(dt); assignCrews(dt); flocks(dt); gates(dt); ferries(dt);
       AUDIO.boat({ on: true, rpmL: rpm(b.rpmL), rpmR: rpm(b.rpmR), loadL: Math.abs(b.thrL), loadR: Math.abs(b.thrR), speed: Math.abs(b.v) });
       ENG.particles.update(dt);
       if (audioIdle) audioIdle(dt);
@@ -759,7 +853,7 @@ const RACE = (() => {
       hudUpdate();
     }
 
-    return { start, exit, frame, get active() { return st.active; }, state: b, race: st, heightAt, GATES, FLOCKS };
+    return { start, exit, frame, get active() { return st.active; }, state: b, race: st, heightAt, GATES, FLOCKS, FERRIES, TSS };
   }
   return { create };
 })();
