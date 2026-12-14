@@ -1456,7 +1456,9 @@
     const nearOuterEdge = nx < PLAY.x0 + 42 || nx > PLAY.x1 - 42 || nz < PLAY.z0 + 42 || nz > PLAY.z1 - 42;
     // ...except out to the granite rocks off Bollstad, which you're welcome to swim to
     const nearLakeRock = LAKE_ROCKS.some(k => Math.hypot(nx - k.x, nz - k.z) < 80);
-    if (!deckNext && !nearLakeRock && (hNext < -2.35 || (nearOuterEdge && hNext < -0.5))) {
+    // ...and out to the Coronet at her buoy (she is moored in deeper water), so you can always swim back aboard
+    const nearCoronet = Math.hypot(nx - COR_AT.x, nz - COR_AT.z) < 32;
+    if (!deckNext && !nearLakeRock && !nearCoronet && (hNext < -2.35 || (nearOuterEdge && hNext < -0.5))) {
       // Compute uphill gradient back toward Bolmsö shore (plus gentle nudge toward island interior)
       const eps = 6.0;
       let gx = hAt(nx + eps, nz) - hAt(nx - eps, nz);
@@ -2278,13 +2280,14 @@
     }
     if (RACEX && started && !ended && !paused && !(BARNX && BARNX.aboard)) {
       const d = Math.hypot(elk.x - COR_AT.x, elk.z - COR_AT.z);
-      if (d > 20) corArmed = true;
+      if (d > 9) corArmed = true;
       if (corArmed && d < 7.5) {
         corArmed = false; clearKeys();
         say('Du kliver ombord på Coronet "Cheri"… nu kastar vi loss mot Stockholms skärgård!', 2500);
         const inRow = BOATX && BOATX.aboard;
         RACEX.start(() => {
-          if (!inRow) { elk.x = COR_AT.x + 2; elk.z = COR_AT.z + 6.5; elk.y = Math.max(elk.y, -0.5); elk.vy = 0; }
+          // swimming beside her on the shore side, just out of reach: swim back to her to go again
+          if (!inRow) { elk.x = COR_AT.x + 9.5; elk.z = COR_AT.z + 1; elk.h = Math.PI / 2; elk.y = Math.max(elk.y, -0.5); elk.vy = 0; corArmed = false; }
           clearKeys();
           say('Tillbaka i viken på Bolmsö. Coronet:en ligger vid sin boj och väntar på nästa race.', 3500);
         });
