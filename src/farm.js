@@ -189,7 +189,7 @@ const FARM = (() => {
           for (const s of stopD) {
             if ((prevD - s.d) * (t.d - s.d) <= 0 && t.lastStop !== s.name) {
               t.d = s.d; t.wait = WAIT; t.lastStop = s.name;
-              if (say && t.rider) say(`${t.name}: "Då är vi framme vid ${s.name === 'Tannåker shop' ? 'affären i Tannåker' : s.name}!"`, 2600);
+              if (say && t.rider) say(`${t.name}: "Då är vi framme vid ${s.name === 'Tannåker shop' ? 'ICA To Go i Tannåker' : s.name}!"`, 2600);
             }
           }
           if (t.d >= total) { t.d = total; t.dir = -1; }

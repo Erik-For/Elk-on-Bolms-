@@ -190,11 +190,25 @@
   const skyMesh = ENG.mesh(sg);
 
   // ---------- Build All 3D Models & Full Island Landmarks / Surrounding Mainland ----------
+  // Tannåker (mainland, at the end of the road from the Bolmsö bridges): the map's plain shop is replaced by a
+  // detailed ICA To Go and Qstar filling station
+  const TANN_B = (() => {
+    const T = Wd.tractor, stop = T && T.stops && T.stops.find(s => /Tannåker/.test(s.name));
+    const p = stop && T.path[stop.i];
+    if (!p || !Wd.bld) return null;
+    let best = null, bd = 60;
+    for (const b of Wd.bld) { const d = Math.hypot(b.p[0] - p[0], b.p[1] - p[1]); if (b.type === 'shop' && d < bd) { bd = d; best = b; } }
+    if (best) Wd.bld = Wd.bld.filter(b => b !== best);
+    return best;
+  })();
   const models = MODELS.buildAll(ENG, Wd.stream ? Object.assign({}, Wd, { bld: [], roads: [] }) : Wd, hAt);
   const STR = (Wd.stream && typeof STREAM !== 'undefined') ? STREAM.create(ENG, Wd, hAt, models, MODELS) : null;
   const FARMX = (Wd.tractor && typeof FARM !== 'undefined') ? FARM.create(ENG, Wd, hAt) : null;
   const island = (typeof ISLAND !== 'undefined') ? ISLAND.build(ENG, Wd, hAt) : null;
   const BLD = (STR ? STR.colliders : (models.buildingColliders || [])).slice();
+  const TANNX = TANN_B && typeof TANNAKER !== 'undefined' ? TANNAKER.build(ENG, hAt, TANN_B) : null;
+  if (TANNX) BLD.push(...TANNX.colliders);
+  window.__tann = TANNX;
   const ISLAND_COLS = island && island.colliders ? island.colliders : [];
   const WALK_DECKS = (island && island.walkableDecks ? island.walkableDecks : []).concat(FARMX ? FARMX.decks : []);
   // ---------- Bolmsöleden: the yellow car ferry between Bolmsö and Sunnaryd on the mainland in the northwest ----------
@@ -2000,6 +2014,12 @@
         mx.beginPath(); mx.ellipse(cx, cy, 6 * k, 2.6 * k, 0, 0, 7); mx.fill(); mx.stroke();
         if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Coronetracet', cx + 8 * k, cy + 4 * k); }
       }
+      if (TANNX) {
+        const [tx2, ty2] = P(TANNX.at[0], TANNX.at[1]), k = W / Math.max(40, mm.clientWidth || W);
+        mx.fillStyle = '#e3000b'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 * k;
+        mx.beginPath(); mx.arc(tx2, ty2, 4.5 * k, 0, 7); mx.fill(); mx.stroke();
+        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('ICA To Go · Qstar', tx2 + 7 * k, ty2 + 4 * k); }
+      }
       if (FERRYRUN) {
         const [fx2, fy2] = P(FERRYRUN.st.x, FERRYRUN.st.z), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#f2c21c'; mx.strokeStyle = '#123'; mx.lineWidth = 1.5 * k;
@@ -2300,7 +2320,7 @@
             dk.tractor.hold = 0;
             if (!dk.tractor.greeted) {
               dk.tractor.greeted = true;
-              say(dk.tractor.name + ': "Välkommen ombord! Vi åker förbi kyrkan, affären i Tannåker och Bakarebo." (Hoppa för att kliva av.)', 3400);
+              say(dk.tractor.name + ': "Välkommen ombord! Vi åker förbi kyrkan, ICA To Go i Tannåker och Bakarebo." (Hoppa för att kliva av.)', 3400);
             }
           }
         } else {
@@ -2350,6 +2370,7 @@
       }
     }
     if (FERRYRUN && !paused) FERRYRUN.update(dt, elk, started && !ended);
+    if (TANNX && !paused && started && !ended) TANNX.update(dt, elk, say, AUDIO);
     if (FAMX && !paused) FAMX.update(dt, elk, started && !ended);
     if (SVX && !paused) SVX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
     // the terrace door of the start house: walk through it into Urban's bird room
@@ -2446,6 +2467,7 @@
       if (fenceMesh) ENG.draw(fenceMesh, M4.id(), 0);
       if (island && island.landmarksMesh) ENG.draw(island.landmarksMesh, M4.id(), 0);
       if (FERRYRUN) FERRYRUN.draw();
+      if (TANNX) TANNX.draw(tgt, true, models.kanelbulle);
       if (FARMX) FARMX.draw(tgt, true);
       if (BOATX) BOATX.draw(tgt, true);
       drawMoored(tgt);
@@ -2518,6 +2540,7 @@
       ENG.setFog(FOG0, FOG1);
     }
     if (FERRYRUN) FERRYRUN.draw();
+    if (TANNX) TANNX.draw(eye, false, models.kanelbulle);
 
     // 4. Natural border props: closed-road barriers, dry-stone walls, bobbing lake buoys
     const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
