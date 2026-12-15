@@ -2728,23 +2728,23 @@ const TANNAKER = (() => {
     win(-4, -9, 0.8, 0.7, 4.1, 1);
     g.box(L(-2, 7.4, -13), 0.6, 1.6, 0.6, [0.2, 0.2, 0.2]);                   // chimney
     // forecourt tarmac and a strip of grass by the road
-    g.box(L(1, -0.6, 9.5), 44, 1.3, 7.5, ASPH);   // thick, so it meets the ground where it falls away
+    g.box(L(1, -0.6, 8.2), 44, 1.3, 5.0, ASPH);   // thick, so it meets the ground where it falls away
     // the Qstar price sign by the road: post, red board (lettering is a texture), little roof
-    g.box(L(13.5, 3.6, 10.8), 0.25, 7.2, 0.25, RED);
-    g.box(L(13.5, 4.6, 10.8), 1.9, 4.2, 0.35, RED);
-    g.box(L(13.5, 6.8, 10.8), 2.1, 0.12, 0.5, [0.9, 0.9, 0.9]);
+    g.box(L(-21, 3.6, 9.6), 0.25, 7.2, 0.25, RED);
+    g.box(L(-21, 4.6, 9.6), 1.9, 4.2, 0.35, RED);
+    g.box(L(-21, 6.8, 9.6), 2.1, 0.12, 0.5, [0.9, 0.9, 0.9]);
     // flagpoles with Qstar flags
-    const flags = [[16.5, 11.5], [18.5, 11.8], [20.5, 12.1]];
+    const flags = [[-24, 9.5], [-26, 9.5], [-28, 9.5]];
     for (const [u, v] of flags) g.cyl(L(u, 0, v), 0.07, 0.05, 9, 6, WHITE);
     // outdoor seating with parasols under string lights
     for (let k = 0; k < 3; k++) {
-      const u = -26 + k * 3.2, v = 3 + (k % 2) * 1.6;
+      const u = 27 + k * 3.2, v = 3 + (k % 2) * 1.6;
       g.box(L(u, 0.72, v), 1.8, 0.06, 0.8, [0.55, 0.4, 0.26]);
       for (const sv of [-1, 1]) g.box(L(u, 0.42, v + sv * 0.7), 1.8, 0.05, 0.28, [0.55, 0.4, 0.26]);
       g.cyl(L(u, 0, v), 0.04, 0.04, 2.3, 6, WHITE);
       g.cyl(L(u, 2.0, v), 1.5, 0.08, 0.45, 12, k % 2 ? [0.9, 0.9, 0.86] : [0.25, 0.45, 0.3]);
     }
-    for (const u of [-29, -19]) g.cyl(L(u, 0, 1.5), 0.05, 0.05, 2.8, 6, [0.3, 0.3, 0.3]);
+    for (const u of [25, 35]) g.cyl(L(u, 0, 1.5), 0.05, 0.05, 2.8, 6, [0.3, 0.3, 0.3]);
     // the fika table by the entrance, with a plate
     g.box(L(-7.2, 0.72, 8.6), 0.9, 0.05, 0.7, WHITE);
     for (const [a, bb] of [[-0.4, -0.3], [0.4, -0.3], [-0.4, 0.3], [0.4, 0.3]]) g.box(L(-7.2 + a, 0.36, 8.6 + bb), 0.04, 0.72, 0.04, WHITE);
@@ -2794,14 +2794,14 @@ const TANNAKER = (() => {
       x.fillStyle = '#111'; x.fillRect(18, 380, w - 36, 100);
       x.fillStyle = '#ff7a1a'; x.font = '700 76px monospace'; x.fillText('17.09', w / 2, 456);
     });
-    signs.push(texQuad(pylon, [[12.6, 2.55, 11.0], [14.4, 2.55, 11.0], [14.4, 6.65, 11.0], [12.6, 6.65, 11.0]]));
-    signs.push(texQuad(pylon, [[14.4, 2.55, 10.6], [12.6, 2.55, 10.6], [12.6, 6.65, 10.6], [14.4, 6.65, 10.6]]));
+    signs.push(texQuad(pylon, [[-21.9, 2.55, 9.8], [-20.1, 2.55, 9.8], [-20.1, 6.65, 9.8], [-21.9, 6.65, 9.8]]));
+    signs.push(texQuad(pylon, [[-20.1, 2.55, 9.4], [-21.9, 2.55, 9.4], [-21.9, 6.65, 9.4], [-20.1, 6.65, 9.4]]));
 
     // flags: red cloth, waving a little (drawn unlit-free as simple boxes each frame)
     const flagMs = (() => { const G = new Geo(); G.box(M4.T(0.75, 0, 0), 1.5, 2.2, 0.03, [0.86, 0.12, 0.1]); G.box(M4.T(0.75, 0.3, 0.02), 0.6, 0.6, 0.01, [1, 0.82, 0.1]); return ENG.mesh(G); })();
     // string lights between the poles over the seating
     const bulbs = [];
-    for (let k = 0; k <= 16; k++) { const t = k / 16; bulbs.push(apply(L(-29 + t * 10, 2.75 - Math.sin(t * Math.PI) * 0.5, 1.5))); }
+    for (let k = 0; k <= 16; k++) { const t = k / 16; bulbs.push(apply(L(25 + t * 10, 2.75 - Math.sin(t * Math.PI) * 0.5, 1.5))); }
 
     const colliders = [];
     const col = (u0, u1, v0, v1, h, type) => {
@@ -14118,7 +14118,15 @@ const FAMILY = (() => {
     let best = null, bd = 60;
     for (const b of Wd.bld) { const d = Math.hypot(b.p[0] - p[0], b.p[1] - p[1]); if (b.type === 'shop' && d < bd) { bd = d; best = b; } }
     if (best) Wd.bld = Wd.bld.filter(b => b !== best);
-    return best;
+    // The shop and the station stand along the road from the Bolmsö bridges (the stem of the T), on the right-hand
+    // side as you come from Bolmsö, facing that road, with the ICA end towards the T-junction.
+    let J = null, jd = 80;
+    for (const r of Wd.roads || []) for (const e of [r.p[0], r.p[r.p.length - 1]]) { const d = Math.hypot(e[0] - p[0], e[1] - p[1]); if (d < jd) { jd = d; J = e; } }
+    const q = T.path[Math.max(0, stop.i - 4)];
+    if (!J) return best;
+    let dx = J[0] - q[0], dz = J[1] - q[1]; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+    const rx = -dz, rz = dx;                              // right-hand side when driving towards the junction
+    return { p: [J[0] - dx * 36 + rx * 13, J[1] - dz * 36 + rz * 13], r: Math.atan2(-dz, -dx) };   // +u away from the junction, +v towards the road
   })();
   const models = MODELS.buildAll(ENG, Wd.stream ? Object.assign({}, Wd, { bld: [], roads: [] }) : Wd, hAt);
   const STR = (Wd.stream && typeof STREAM !== 'undefined') ? STREAM.create(ENG, Wd, hAt, models, MODELS) : null;

@@ -180,7 +180,7 @@ The people living around the start, as the owner described them. Their exact act
 - People who are standing around should not look stiff: they get small idle animations, like shifting their weight, looking around, waving at the elk and stepping back when it comes too close.
 
 ### Tannåker (mainland, over the Bolmsö bridges)
-- Tannåker is on the mainland. At the end of the road that comes from the bridges from Bolmsö (a T-junction), to the right, there is a **Qstar gas station and an ICA To Go** shop, modelled after the owner's photos.
+- Tannåker is on the mainland. Where the road from the Bolmsö bridges ends at a T-junction there is a **Qstar gas station and an ICA To Go** shop, modelled after the owner's photos. They stand **along the road from Bolmsö (the stem of the T)**, on the **right-hand side when coming from Bolmsö**, facing that road, just before the junction.
 
 ### The ferry to the mainland
 - You can **take the ferry (Bolmsöleden) to the mainland in the northwest** (Sunnaryd), and back again.

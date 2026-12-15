@@ -199,7 +199,15 @@
     let best = null, bd = 60;
     for (const b of Wd.bld) { const d = Math.hypot(b.p[0] - p[0], b.p[1] - p[1]); if (b.type === 'shop' && d < bd) { bd = d; best = b; } }
     if (best) Wd.bld = Wd.bld.filter(b => b !== best);
-    return best;
+    // The shop and the station stand along the road from the Bolmsö bridges (the stem of the T), on the right-hand
+    // side as you come from Bolmsö, facing that road, with the ICA end towards the T-junction.
+    let J = null, jd = 80;
+    for (const r of Wd.roads || []) for (const e of [r.p[0], r.p[r.p.length - 1]]) { const d = Math.hypot(e[0] - p[0], e[1] - p[1]); if (d < jd) { jd = d; J = e; } }
+    const q = T.path[Math.max(0, stop.i - 4)];
+    if (!J) return best;
+    let dx = J[0] - q[0], dz = J[1] - q[1]; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+    const rx = -dz, rz = dx;                              // right-hand side when driving towards the junction
+    return { p: [J[0] - dx * 36 + rx * 13, J[1] - dz * 36 + rz * 13], r: Math.atan2(-dz, -dx) };   // +u away from the junction, +v towards the road
   })();
   const models = MODELS.buildAll(ENG, Wd.stream ? Object.assign({}, Wd, { bld: [], roads: [] }) : Wd, hAt);
   const STR = (Wd.stream && typeof STREAM !== 'undefined') ? STREAM.create(ENG, Wd, hAt, models, MODELS) : null;
