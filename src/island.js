@@ -812,7 +812,9 @@ const ISLAND = (() => {
   // =========================================================================
   // 3. BOLMSÖLEDEN — SOUTHERN FERRY PIER & DOCKED YELLOW CAR FERRY
   // =========================================================================
-  function buildFerry(g, WORLD, hAt, walkableDecks, colliders) {
+  // opt.mainland: the landing on the far shore (pier, shelter and signs only: the ferry itself is built once, apart,
+  // so that it can sail between the two landings)
+  function buildFerry(g, WORLD, hAt, walkableDecks, colliders, opt = {}) {
     const cfg = Object.assign(
       { x: 35, z: 895, dirX: -0.22, dirZ: 0.975, len: 46, blockDist: 28 },
       WORLD.ferry || {}
@@ -952,86 +954,76 @@ const ISLAND = (() => {
     // 3D. Docked Iconic Yellow-and-Blue Swedish Car Ferry ("Bolmsöleden")
     // Moored right off the end of the slipway!
     const ferryCenterT = pierLen + 15.2; // pierLen = 34 -> ferry centered at t = 49.2 (spans t = 36.2..62.2)
-    {
-      const FM = fMat(0, 0, ferryCenterT);
+    const gF = new Geo();
+    if (!opt.mainland) {
+      const FM = M4.id();   // built in the ferry's own frame: she sails between the landings
       const hullW = 10.6;
       const hullL = 24.5;
 
       // Dark waterline boot-top & deep underwater hull
-      g.box(M4.mul(FM, M4.T(0, -0.45, 0)), hullW - 0.3, 1.35, hullL - 1.6, hullDark);
+      gF.box(M4.mul(FM, M4.T(0, -0.45, 0)), hullW - 0.3, 1.35, hullL - 1.6, hullDark);
       // Trafikverket maritime blue main hull
-      g.box(M4.mul(FM, M4.T(0, 0.58, 0)), hullW, 1.10, hullL, ferryBlue);
+      gF.box(M4.mul(FM, M4.T(0, 0.58, 0)), hullW, 1.10, hullL, ferryBlue);
       // Tapered double-ended bow & stern hull noses
       for (const sd of [-1, 1]) {
-        g.box(M4.mul(FM, M4.T(0, 0.52, sd * (hullL * 0.5 + 1.05))), hullW - 1.5, 0.92, 2.2, ferryBlue);
+        gF.box(M4.mul(FM, M4.T(0, 0.52, sd * (hullL * 0.5 + 1.05))), hullW - 1.5, 0.92, 2.2, ferryBlue);
         // White waterline trim stripe along sides
-        g.box(M4.mul(FM, M4.T(sd * (hullW * 0.5 + 0.03), 0.95, 0)), 0.08, 0.14, hullL + 0.2, white);
+        gF.box(M4.mul(FM, M4.T(sd * (hullW * 0.5 + 0.03), 0.95, 0)), 0.08, 0.14, hullL + 0.2, white);
       }
 
       // Flat steel vehicle deck (y = 1.15 m) with yellow car lane stripes
-      g.box(M4.mul(FM, M4.T(0, 1.16, 0)), hullW - 0.4, 0.16, hullL + 2.2, deckSteel);
+      gF.box(M4.mul(FM, M4.T(0, 1.16, 0)), hullW - 0.4, 0.16, hullL + 2.2, deckSteel);
       for (const lx of [-2.4, 0, 2.4]) {
-        g.box(M4.mul(FM, M4.T(lx, 1.255, 0)), 0.14, 0.02, hullL - 1.5, ferryYellow);
+        gF.box(M4.mul(FM, M4.T(lx, 1.255, 0)), 0.14, 0.02, hullL - 1.5, ferryYellow);
       }
 
       // Signature Trafikverket BRIGHT YELLOW side bulwarks & handrails
       for (const sd of [-1, 1]) {
-        g.box(M4.mul(FM, M4.T(sd * (hullW * 0.5 - 0.22), 1.72, 0)), 0.42, 1.04, hullL - 0.4, ferryYellow);
-        g.box(M4.mul(FM, M4.T(sd * (hullW * 0.5 - 0.22), 2.34, 0)), 0.12, 0.10, hullL - 0.6, white);
+        gF.box(M4.mul(FM, M4.T(sd * (hullW * 0.5 - 0.22), 1.72, 0)), 0.42, 1.04, hullL - 0.4, ferryYellow);
+        gF.box(M4.mul(FM, M4.T(sd * (hullW * 0.5 - 0.22), 2.34, 0)), 0.12, 0.10, hullL - 0.6, white);
       }
 
       // Raised steel loading ramps at both ends!
       // Pier-facing ramp (-Z): lowered slightly toward the slipway
-      g.box(M4.ch(FM, M4.T(0, 1.52, -(hullL * 0.5 + 2.4)), M4.RX(-0.34)), 7.2, 0.22, 3.8, deckSteel);
-      g.box(M4.ch(FM, M4.T(0, 1.66, -(hullL * 0.5 + 2.4)), M4.RX(-0.34)), 7.35, 0.12, 0.35, ferryYellow);
+      gF.box(M4.ch(FM, M4.T(0, 1.52, -(hullL * 0.5 + 2.4)), M4.RX(-0.34)), 7.2, 0.22, 3.8, deckSteel);
+      gF.box(M4.ch(FM, M4.T(0, 1.66, -(hullL * 0.5 + 2.4)), M4.RX(-0.34)), 7.35, 0.12, 0.35, ferryYellow);
       // Outer-facing ramp (+Z): raised steeply upright in yellow-and-black stripes
-      g.box(M4.ch(FM, M4.T(0, 2.65, hullL * 0.5 + 1.85), M4.RX(1.18)), 7.2, 0.22, 3.6, deckSteel);
-      g.box(M4.ch(FM, M4.T(0, 3.85, hullL * 0.5 + 2.45), M4.RX(1.18)), 7.35, 0.26, 0.55, ferryYellow);
+      gF.box(M4.ch(FM, M4.T(0, 2.65, hullL * 0.5 + 1.85), M4.RX(1.18)), 7.2, 0.22, 3.6, deckSteel);
+      gF.box(M4.ch(FM, M4.T(0, 3.85, hullL * 0.5 + 2.45), M4.RX(1.18)), 7.35, 0.26, 0.55, ferryYellow);
 
       // Side-mounted Trafikverket Ferry Superstructure & Twin-Window Wheelhouse Cabin (on starboard +X side)
       const cabX = hullW * 0.5 - 1.35;
       // Lower yellow crew/machinery deckhouse
-      g.box(M4.mul(FM, M4.T(cabX, 2.55, 0)), 2.5, 2.75, 11.2, ferryYellow);
+      gF.box(M4.mul(FM, M4.T(cabX, 2.55, 0)), 2.5, 2.75, 11.2, ferryYellow);
       // Dark passenger porthole windows on deckhouse
-      g.box(M4.mul(FM, M4.T(cabX - 1.26, 2.75, 0)), 0.08, 0.92, 7.6, glass);
-      g.box(M4.mul(FM, M4.T(cabX + 1.26, 2.75, 0)), 0.08, 0.92, 7.6, glass);
+      gF.box(M4.mul(FM, M4.T(cabX - 1.26, 2.75, 0)), 0.08, 0.92, 7.6, glass);
+      gF.box(M4.mul(FM, M4.T(cabX + 1.26, 2.75, 0)), 0.08, 0.92, 7.6, glass);
       // Upper crisp white wheelhouse / bridge cabin
-      g.box(M4.mul(FM, M4.T(cabX, 4.72, 0)), 2.9, 1.95, 7.2, white);
+      gF.box(M4.mul(FM, M4.T(cabX, 4.72, 0)), 2.9, 1.95, 7.2, white);
       // Wrap-around dark-tinted panoramic bridge windows (front, back, sides)
-      g.box(M4.mul(FM, M4.T(cabX, 4.92, 0)), 2.98, 0.88, 6.4, glass);
-      g.box(M4.mul(FM, M4.T(cabX, 4.92, 0)), 2.45, 0.88, 7.28, glass);
+      gF.box(M4.mul(FM, M4.T(cabX, 4.92, 0)), 2.98, 0.88, 6.4, glass);
+      gF.box(M4.mul(FM, M4.T(cabX, 4.92, 0)), 2.45, 0.88, 7.28, glass);
       // Blue Trafikverket roof trim cap + sun visors
-      g.box(M4.mul(FM, M4.T(cabX, 5.76, 0)), 3.25, 0.24, 7.75, ferryBlue);
-      g.box(M4.mul(FM, M4.T(cabX, 5.96, 0)), 2.65, 0.16, 6.8, white);
+      gF.box(M4.mul(FM, M4.T(cabX, 5.76, 0)), 3.25, 0.24, 7.75, ferryBlue);
+      gF.box(M4.mul(FM, M4.T(cabX, 5.96, 0)), 2.65, 0.16, 6.8, white);
 
       // Navigation mast, radar bar & lights atop wheelhouse
       const MAST = M4.mul(FM, M4.T(cabX, 6.0, 0.2));
-      g.cyl(MAST, 0.10, 0.06, 3.6, 6, white, true);
-      g.box(M4.mul(MAST, M4.T(0, 2.45, 0)), 2.2, 0.09, 0.09, white);
-      g.box(M4.mul(MAST, M4.T(0, 1.45, 0)), 1.35, 0.18, 0.22, white); // radar scanner
-      g.box(M4.mul(MAST, M4.T(-1.05, 2.58, 0)), 0.18, 0.18, 0.18, redCol); // port light
-      g.box(M4.mul(MAST, M4.T(1.05, 2.58, 0)), 0.18, 0.18, 0.18, [0.14, 0.82, 0.28]); // starboard light
-      g.box(M4.mul(MAST, M4.T(0, 3.68, 0)), 0.20, 0.20, 0.20, [0.98, 0.96, 0.80]); // masthead light
+      gF.cyl(MAST, 0.10, 0.06, 3.6, 6, white, true);
+      gF.box(M4.mul(MAST, M4.T(0, 2.45, 0)), 2.2, 0.09, 0.09, white);
+      gF.box(M4.mul(MAST, M4.T(0, 1.45, 0)), 1.35, 0.18, 0.22, white); // radar scanner
+      gF.box(M4.mul(MAST, M4.T(-1.05, 2.58, 0)), 0.18, 0.18, 0.18, redCol); // port light
+      gF.box(M4.mul(MAST, M4.T(1.05, 2.58, 0)), 0.18, 0.18, 0.18, [0.14, 0.82, 0.28]); // starboard light
+      gF.box(M4.mul(MAST, M4.T(0, 3.68, 0)), 0.20, 0.20, 0.20, [0.98, 0.96, 0.80]); // masthead light
 
       // Bright orange-red life buoys mounted along both sides of the ferry
       const buoyCol = [0.95, 0.30, 0.08];
       for (const bz of [-7.5, -2.5, 2.5, 7.5]) {
         for (const sd of [-1, 1]) {
           const BM = M4.mul(FM, M4.T(sd * (hullW * 0.5 + 0.04), 1.85, bz));
-          g.box(BM, 0.14, 0.62, 0.62, buoyCol);
-          g.box(M4.mul(BM, M4.T(sd * 0.03, 0, 0)), 0.12, 0.28, 0.28, ferryYellow);
+          gF.box(BM, 0.14, 0.62, 0.62, buoyCol);
+          gF.box(M4.mul(BM, M4.T(sd * 0.03, 0, 0)), 0.12, 0.28, 0.28, ferryYellow);
         }
-      }
-
-      // Twin orange mooring lines tying the ferry to the slipway bollards
-      for (const sd of [-1, 1]) {
-        const bStart = fp(sd * 4.1, deckY + 0.28, pierLen - 1.2);
-        const bEnd = fp(sd * 4.5, 1.45, ferryCenterT - hullL * 0.5 + 0.8);
-        const mx = (bStart[0] + bEnd[0]) * 0.5;
-        const my = (bStart[1] + bEnd[1]) * 0.5;
-        const mz = (bStart[2] + bEnd[2]) * 0.5;
-        const mLen = Math.hypot(bEnd[0] - bStart[0], bEnd[2] - bStart[2]);
-        g.box(M4.ch(M4.T(mx, my, mz), M4.RY(ry)), 0.08, 0.08, mLen, [0.85, 0.72, 0.48]);
       }
     }
 
@@ -1068,33 +1060,8 @@ const ISLAND = (() => {
       )
     );
 
-    // Closed boom barrier gate OBB
-    colliders.push(
-      makeOBB(
-        cfg.x + dx * blockDist,
-        cfg.z + dz * blockDist,
-        ry,
-        4.6,
-        1.35,
-        1.9,
-        'Bolmsöledens färja tar inte med älgar. Du får inte lämna ön!'
-      )
-    );
-
-    // Docked ferry hull OBB
-    colliders.push(
-      makeOBB(
-        cfg.x + dx * ferryCenterT,
-        cfg.z + dz * ferryCenterT,
-        ry,
-        6.0,
-        14.6,
-        6.5,
-        'Bolmsöledens färja tar inte med älgar. Du får inte lämna ön!'
-      )
-    );
-
-    return { x: cfg.x, z: cfg.z, dirX: dx, dirZ: dz };
+    // (the boom gate and the ferry no longer keep elks off: Bolmsöleden takes you across to the mainland)
+    return { x: cfg.x, z: cfg.z, dirX: dx, dirZ: dz, ry, ferryGeo: gF, dock: [cfg.x + dx * ferryCenterT, cfg.z + dz * ferryCenterT] };
   }
 
   // =========================================================================
@@ -1394,6 +1361,19 @@ const ISLAND = (() => {
     const landmarksGeo = new Geo();
     const bridgeInfo = buildBridge(landmarksGeo, W, heightFn, walkableDecks, colliders);
     const ferryInfo = buildFerry(landmarksGeo, W, heightFn, walkableDecks, colliders);
+    // the mainland landing of Bolmsöleden (Sunnaryd side), straight across along the ferry route: where the water
+    // first gets shallow on the far shore
+    let ferry = null;
+    {
+      const fx = ferryInfo.x, fz = ferryInfo.z, dx = ferryInfo.dirX, dz = ferryInfo.dirZ;
+      let tm = 0;
+      for (let t = 300; t < 2500; t += 2) if (heightFn(fx + dx * t, fz + dz * t) > -1.0) { tm = t; break; }
+      if (tm) {
+        const mx = fx + dx * (tm - 1), mz = fz + dz * (tm - 1);
+        const mInfo = buildFerry(landmarksGeo, { ferry: { x: mx, z: mz, dirX: -dx, dirZ: -dz } }, heightFn, walkableDecks, colliders, { mainland: true });
+        ferry = { mesh: eng.mesh(ferryInfo.ferryGeo), ry: ferryInfo.ry, a: ferryInfo.dock, b: mInfo.dock, deckY: 1.24, landingA: [fx, fz], landingB: [mx, mz] };
+      }
+    }
     buildChurch(landmarksGeo, W, heightFn, colliders);
 
     // Real-data worlds bring their own surroundings (WORLD.far), so skip the stylised mainland
@@ -1407,6 +1387,7 @@ const ISLAND = (() => {
       landmarksMesh,
       walkableDecks,
       colliders,
+      ferry,
     };
   }
 

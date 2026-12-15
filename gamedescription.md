@@ -179,6 +179,9 @@ The people living around the start, as the owner described them. Their exact act
 ### People feel alive
 - People who are standing around should not look stiff: they get small idle animations, like shifting their weight, looking around, waving at the elk and stepping back when it comes too close.
 
+### The ferry to the mainland
+- You can **take the ferry (Bolmsöleden) to the mainland in the northwest** (Sunnaryd), and back again.
+
 ### Traffic rules
 - **Everyone keeps right.** Tractors, cars, bikes, pedestrians and elks all keep to the right when they meet another road user, so nobody passes through anyone else.
 

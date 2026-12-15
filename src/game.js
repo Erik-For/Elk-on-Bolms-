@@ -197,6 +197,56 @@
   const BLD = (STR ? STR.colliders : (models.buildingColliders || [])).slice();
   const ISLAND_COLS = island && island.colliders ? island.colliders : [];
   const WALK_DECKS = (island && island.walkableDecks ? island.walkableDecks : []).concat(FARMX ? FARMX.decks : []);
+  // ---------- Bolmsöleden: the yellow car ferry between Bolmsö and Sunnaryd on the mainland in the northwest ----------
+  // She shuttles back and forth all day: waits at a landing, sails across (about a kilometre), waits at the other.
+  // Her vehicle deck is a walkable deck that moves with her, and an elk standing on it is carried across.
+  const FERRYRUN = island && island.ferry ? (() => {
+    const F = island.ferry, A = F.a, B = F.b, LEN = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    const ux = (B[0] - A[0]) / LEN, uz = (B[1] - A[1]) / LEN, fx = Math.sin(F.ry), fz = Math.cos(F.ry);
+    const st = { s: 0, v: 0, dir: 1, wait: 8, x: A[0], z: A[1], onDeck: false, said: '' };
+    const HALF = 17, VMAX = 12;
+    const deck = { name: 'Bolmsöleden', surface: 'asphalt', startX: 0, startZ: 0, dirX: fx, dirZ: fz, len: HALF * 2, halfW: 4.9, yStart: F.deckY, yEnd: F.deckY };
+    WALK_DECKS.push(deck);
+    const place = () => { st.x = A[0] + ux * st.s; st.z = A[1] + uz * st.s; deck.startX = st.x - fx * HALF; deck.startZ = st.z - fz * HALF; };
+    place();
+    const onDeck = e => {
+      const rx = e.x - st.x, rz = e.z - st.z, along = rx * fx + rz * fz, lat = rx * fz - rz * fx;
+      return Math.abs(along) < HALF && Math.abs(lat) < 5.1 && e.y > F.deckY - 0.6;
+    };
+    function update(dt, elk, playing) {
+      const was = st.onDeck;
+      st.onDeck = playing && onDeck(elk);
+      const toB = st.dir > 0;
+      if (st.onDeck && !was && st.v < 0.5) say(toB ? 'Ombord på Bolmsöleden! Färjan går snart över till fastlandet vid Sunnaryd.' : 'Ombord på Bolmsöleden! Färjan går snart tillbaka till Bolmsö.', 3200);
+      const ox = st.x, oz = st.z;
+      if (st.wait > 0) {
+        st.wait -= dt;
+        if (st.wait <= 0) {
+          if (Math.hypot(elk.x - st.x, elk.z - st.z) < 160) AUDIO.horn && AUDIO.horn(0.35, 1.6);
+          if (st.onDeck) say(toB ? 'Bolmsöleden lägger ut mot Sunnaryd på fastlandet. Stå kvar på bildäcket!' : 'Bolmsöleden lägger ut mot Bolmsö.', 3200);
+        }
+      } else {
+        // speed up, cruise, slow down into the other landing
+        const left = toB ? LEN - st.s : st.s;
+        const vt = Math.min(VMAX, Math.max(1.2, Math.sqrt(2 * 0.45 * left)));
+        st.v += Math.max(-1.2 * dt, Math.min(0.6 * dt, vt - st.v));
+        st.s += st.dir * st.v * dt;
+        if ((toB && st.s >= LEN) || (!toB && st.s <= 0)) {
+          st.s = toB ? LEN : 0; st.v = 0; st.dir = -st.dir; st.wait = 20;
+          if (st.onDeck) say(toB ? 'Framme vid Sunnaryd på fastlandet! Gå i land och utforska. Färjan går tillbaka om en stund.' : 'Tillbaka på Bolmsö!', 3600);
+        }
+      }
+      place();
+      // carry the elk standing on the deck
+      if (st.onDeck) { elk.x += st.x - ox; elk.z += st.z - oz; }
+    }
+    function draw() {
+      const bob = st.v > 0.5 ? Math.sin(performance.now() / 900) * 0.04 : 0;
+      ENG.draw(F.mesh, M4.ch(M4.T(st.x, bob, st.z), M4.RY(F.ry)), 0);
+    }
+    return { update, draw, st, F };
+  })() : null;
+  window.__ferryRun = FERRYRUN;
   const jettyBox = models.jettyBox || { x0: -86.5, x1: -71.0, z0: 27.5, z1: 30.5, deckY: 0.52 };
   const logColliders = models.logColliders || [];
 
@@ -1950,6 +2000,12 @@
         mx.beginPath(); mx.ellipse(cx, cy, 6 * k, 2.6 * k, 0, 0, 7); mx.fill(); mx.stroke();
         if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Coronetracet', cx + 8 * k, cy + 4 * k); }
       }
+      if (FERRYRUN) {
+        const [fx2, fy2] = P(FERRYRUN.st.x, FERRYRUN.st.z), k = W / Math.max(40, mm.clientWidth || W);
+        mx.fillStyle = '#f2c21c'; mx.strokeStyle = '#123'; mx.lineWidth = 1.5 * k;
+        mx.fillRect(fx2 - 4 * k, fy2 - 4 * k, 8 * k, 8 * k); mx.strokeRect(fx2 - 4 * k, fy2 - 4 * k, 8 * k, 8 * k);
+        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Färjan Bolmsöleden', fx2 + 7 * k, fy2 + 4 * k); }
+      }
       if (BDX && TERRACE_INFO) {
         const [bx, by] = P(TERRACE_INFO.door[0], TERRACE_INFO.door[1]), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#3f7a4a'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 * k;
@@ -2293,6 +2349,7 @@
         });
       }
     }
+    if (FERRYRUN && !paused) FERRYRUN.update(dt, elk, started && !ended);
     if (FAMX && !paused) FAMX.update(dt, elk, started && !ended);
     if (SVX && !paused) SVX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
     // the terrace door of the start house: walk through it into Urban's bird room
@@ -2388,6 +2445,7 @@
       if (terraceMesh) ENG.draw(terraceMesh, M4.id(), 0);
       if (fenceMesh) ENG.draw(fenceMesh, M4.id(), 0);
       if (island && island.landmarksMesh) ENG.draw(island.landmarksMesh, M4.id(), 0);
+      if (FERRYRUN) FERRYRUN.draw();
       if (FARMX) FARMX.draw(tgt, true);
       if (BOATX) BOATX.draw(tgt, true);
       drawMoored(tgt);
@@ -2459,6 +2517,7 @@
       ENG.draw(island.landmarksMesh, M4.id(), 0);
       ENG.setFog(FOG0, FOG1);
     }
+    if (FERRYRUN) FERRYRUN.draw();
 
     // 4. Natural border props: closed-road barriers, dry-stone walls, bobbing lake buoys
     const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
