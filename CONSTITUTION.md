@@ -17,8 +17,8 @@ If a change breaks a rule, it should not be merged. If you think a rule is wrong
 
 ## The two sides of the game
 
-6. **Mischief stays friendly.** The GTA-style side, with smashing fences and mailboxes and running from the police, can be extended, but it must not get more violent than it is now. What the game has today is the limit: the police may use stun guns, and wolves may hunt the elk. Nobody gets badly hurt, and there is no blood, no killing and no weapons beyond the stun guns.
-7. **A peaceful elk is left alone by people.** As long as the elk isn't doing any harm, the police and villagers leave it alone. Only mischief brings the police. Wild animals such as wolves are part of nature and may still appear.
+6. **Mischief stays friendly.** The GTA-style side, with smashing fences and mailboxes and running from the police, can be extended, but it must not get more violent than it is now. What the game has today is the limit: police stun guns, the kids' soft-air gun, and wolves that bite (shown with small red particles) and can end a run. There is no gore, nobody is killed, and there are no weapons beyond the stun guns and the soft-air gun.
+7. **A peaceful elk is left alone by people.** As long as the elk isn't up to mischief, the police and villagers leave it alone. Mischief means things like smashing things or bellowing at people, and only mischief brings the police. Wolves are different: they act on instinct, are part of nature, may hunt any elk and can end a run.
 8. **The family side is warm, never mean.** Nostalgic content about the family and their houses may be almost anything, as long as it is kind. It must never mock, embarrass or be mean to anyone, real or invented.
 9. **Minigames are welcome, preferably from real life.** A new minigame should preferably be based on something that has actually happened, or on a habit or tradition that people really have.
 
