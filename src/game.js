@@ -782,7 +782,7 @@
 
   // ---------- Apples, Dynamic Loot Drops & Viking Sanctuaries ----------
   const APPLES = (Wd.apples || []).map(a => ({ x: a[0], z: a[1], yard: !!a[2], got: false }));
-  const APPLE_GOAL = APPLES.length || 30;   // a full run is every apple on the map (30)
+  const APPLE_GOAL = 25;   // a full run is 25 apples (the map has 30, so you don't have to find every one)
   document.getElementById('tot').textContent = APPLE_GOAL;
 
   // Dynamic loot drops from Elk Tax (villagers) & apple crate raids
@@ -1301,8 +1301,8 @@
       try { cv.requestPointerLock(); } catch (e) {}
     }
     say(isTouch
-      ? 'Hitta alla ' + APPLE_GOAL + ' äpplen, eller tryck Stånga för att slå sönder saker och locka dit POLISEN!'
-      : 'Hitta alla ' + APPLE_GOAL + ' äpplen, eller klicka/tryck F för att slå sönder saker och locka dit POLISEN!', 3500);
+      ? 'Ät ' + APPLE_GOAL + ' äpplen, eller tryck Stånga för att slå sönder saker och locka dit POLISEN!'
+      : 'Ät ' + APPLE_GOAL + ' äpplen, eller klicka/tryck F för att slå sönder saker och locka dit POLISEN!', 3500);
   });
 
   document.getElementById('resume').addEventListener('click', () => {
@@ -1627,7 +1627,7 @@
       }
       if (got >= APPLE_GOAL) {
         AUDIO.victory();
-        say('Alla ' + APPLE_GOAL + ' äpplen uppätna! ' + (typeof window.fmt === 'function' ? window.fmt(runT) : ''), 2600);
+        say(APPLE_GOAL + ' äpplen uppätna, rundan är klar! ' + (typeof window.fmt === 'function' ? window.fmt(runT) : ''), 2600);
         finishAndSave(true);
       } else {
         const quip = customQuip || (witnessed

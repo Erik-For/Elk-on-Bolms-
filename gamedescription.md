@@ -253,7 +253,7 @@ The intent of Erik's PRs #1–#3, which build on the above. The world size in PR
 
 ### Apples (PR #1)
 - Collect apples around the island. The leaderboard counts apples plus the run time.
-- There are **30 apples**, and a full run means eating all 30 (Erik's version had 25).
+- There are **30 apples** on the map, and a full run means eating **25** of them (as in Erik's version), so you don't have to find every one.
 
 ### Police (PR #1)
 - A GTA-style 1–5 star wanted system with Swedish police ("Polis"):

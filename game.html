@@ -156,7 +156,7 @@ body.touch #touch-ui{display:block}
 
 <div class="hud-left">
   <div class="pill-row">
-    <div class="hud"><span class="ap"></span><span><span id="cnt">0</span> / <span id="tot">30</span></span><span class="tm" id="tm">0:00</span></div>
+    <div class="hud"><span class="ap"></span><span><span id="cnt">0</span> / <span id="tot">25</span></span><span class="tm" id="tm">0:00</span></div>
     <div class="chaos-pill" id="chaos-pill"><span>KAOS</span><span id="chaos-val">0</span></div>
   </div>
   <div class="bars">
@@ -237,7 +237,7 @@ body.touch #touch-ui{display:block}
 </div></div>
 
 <div id="win" class="overlay"><div class="card win">
-  <h1 id="wh">Alla äpplen uppätna!</h1>
+  <h1 id="wh">25 äpplen uppätna!</h1>
   <p>Äpplen: <b id="wa">0</b> · Tid: <b id="wt">0:00.0</b></p>
   <div id="saveBox">
     <div class="save-row"><input id="nm" maxlength="16" placeholder="Din älgs namn…"><button id="save" type="button">Spara</button></div>
@@ -252,7 +252,7 @@ body.touch #touch-ui{display:block}
   <h1 id="end-title">GRIPEN</h1>
   <p id="end-sub">Ljungbypolisen fick tag på busälgen från Bolmsö.</p>
   <div class="stats-grid">
-    <div class="stat-box"><div class="v" id="st-apples">0 / 30</div><div class="k">Äpplen ätna</div></div>
+    <div class="stat-box"><div class="v" id="st-apples">0 / 25</div><div class="k">Äpplen ätna</div></div>
     <div class="stat-box"><div class="v" id="st-chaos">0</div><div class="k">Kaospoäng</div></div>
     <div class="stat-box"><div class="v" id="st-stars">0 ★</div><div class="k">Högsta efterlysning</div></div>
     <div class="stat-box"><div class="v" id="st-smashed">0</div><div class="k">Saker sönderslagna</div></div>
@@ -289,7 +289,7 @@ async function renderHS(el,me){el.textContent='';const w=document.createElement(
  let marked=false;L.slice(0,10).forEach((r,i)=>{const li=document.createElement('li');if(me&&!marked&&r.n===me.n&&r.a===me.a&&Math.abs(r.t-me.t)<.05){li.className='me';marked=true}
   [['r',i+1],['n',r.n],['a',r.a],['t',fmt(r.t)],['d',r.d]].forEach(([c,v])=>{const sp=document.createElement('span');sp.className=c;sp.textContent=v;li.append(sp)});el.append(li)})}
 renderHS(document.getElementById('hs'));
-function showWin(t,a,all){document.getElementById('wh').textContent=all?'Alla äpplen uppätna!':'Rundan är slut';
+function showWin(t,a,all){document.getElementById('wh').textContent=all?'25 äpplen uppätna!':'Rundan är slut';
  document.getElementById('wa').textContent=a;document.getElementById('wt').textContent=fmt(t);
  const nm=document.getElementById('nm');try{nm.value=localStorage.getItem('elkName')||''}catch(e){}
  renderHS(document.getElementById('hs2'));document.getElementById('win').classList.add('on');let busy=false;
@@ -14738,7 +14738,7 @@ const FAMILY = (() => {
 
   // ---------- Apples, Dynamic Loot Drops & Viking Sanctuaries ----------
   const APPLES = (Wd.apples || []).map(a => ({ x: a[0], z: a[1], yard: !!a[2], got: false }));
-  const APPLE_GOAL = APPLES.length || 30;   // a full run is every apple on the map (30)
+  const APPLE_GOAL = 25;   // a full run is 25 apples (the map has 30, so you don't have to find every one)
   document.getElementById('tot').textContent = APPLE_GOAL;
 
   // Dynamic loot drops from Elk Tax (villagers) & apple crate raids
@@ -15257,8 +15257,8 @@ const FAMILY = (() => {
       try { cv.requestPointerLock(); } catch (e) {}
     }
     say(isTouch
-      ? 'Hitta alla ' + APPLE_GOAL + ' äpplen, eller tryck Stånga för att slå sönder saker och locka dit POLISEN!'
-      : 'Hitta alla ' + APPLE_GOAL + ' äpplen, eller klicka/tryck F för att slå sönder saker och locka dit POLISEN!', 3500);
+      ? 'Ät ' + APPLE_GOAL + ' äpplen, eller tryck Stånga för att slå sönder saker och locka dit POLISEN!'
+      : 'Ät ' + APPLE_GOAL + ' äpplen, eller klicka/tryck F för att slå sönder saker och locka dit POLISEN!', 3500);
   });
 
   document.getElementById('resume').addEventListener('click', () => {
@@ -15583,7 +15583,7 @@ const FAMILY = (() => {
       }
       if (got >= APPLE_GOAL) {
         AUDIO.victory();
-        say('Alla ' + APPLE_GOAL + ' äpplen uppätna! ' + (typeof window.fmt === 'function' ? window.fmt(runT) : ''), 2600);
+        say(APPLE_GOAL + ' äpplen uppätna, rundan är klar! ' + (typeof window.fmt === 'function' ? window.fmt(runT) : ''), 2600);
         finishAndSave(true);
       } else {
         const quip = customQuip || (witnessed
