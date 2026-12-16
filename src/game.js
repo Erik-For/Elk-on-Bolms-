@@ -994,6 +994,7 @@
     elk.swim = false; elk.hp = 100; elk.stam = 100; elk.winded = false; elk.gait = 'stand';
     if (BOATX) BOATX.reset();
     if (BARNX) BARNX.reset();
+    if (FAMX) FAMX.reset();
     elk.ramT = 0; elk.ramCd = 0; elk.bellowCd = 0; elk.fikaT = 0; elk.tranqSlow = 1;
     if (fikaPill) fikaPill.classList.remove('on');
     if (chaseStatus) chaseStatus.className = '';

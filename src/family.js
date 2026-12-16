@@ -624,7 +624,17 @@ const FAMILY = (() => {
         mx.beginPath(); mx.arc(x, y, (big ? 3 : 2.4) * Math.max(1, k * 0.5), 0, 7); mx.fill(); mx.stroke();
       }
     }
-    function reset() { /* the family just carries on */ }
+    function reset() {
+      // The family just carries on, except Urban's shopping trip: barn.reset() puts Urban back in his yard,
+      // so the Kia goes back to its parking spot too (otherwise it would drive home with nobody in it).
+      for (const car of CARS) {
+        if (car.state === 'waitUrban' || (car.driver && car.driver.urban)) {
+          Object.assign(car, { state: 'parked', driver: null, errand: null, x: car.park.x, z: car.park.z, h: car.park.h, ox: 0, oz: 0, oh: 0, v: 0, t: 300 });
+          car.y = Math.max(0.2, hAt(car.x, car.z));
+        }
+      }
+      if (U) U.atCar = false;
+    }
     return { people: P, cars: CARS, update, draw, minimap, reset, ramCars };
   }
   return { create };
