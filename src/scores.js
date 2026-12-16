@@ -17,7 +17,7 @@ async function renderHS(el,me){el.textContent='';const w=document.createElement(
  let marked=false;L.slice(0,10).forEach((r,i)=>{const li=document.createElement('li');if(me&&!marked&&r.n===me.n&&r.a===me.a&&Math.abs(r.t-me.t)<.05){li.className='me';marked=true}
   [['r',i+1],['n',r.n],['a',r.a],['t',fmt(r.t)],['d',r.d]].forEach(([c,v])=>{const sp=document.createElement('span');sp.className=c;sp.textContent=v;li.append(sp)});el.append(li)})}
 renderHS(document.getElementById('hs'));
-function showWin(t,a,all){document.getElementById('wh').textContent=all?'Alla äpplen uppätna!':'Rundan är slut';
+function showWin(t,a,all){document.getElementById('wh').textContent=all?'25 äpplen uppätna!':'Rundan är slut';
  document.getElementById('wa').textContent=a;document.getElementById('wt').textContent=fmt(t);
  const nm=document.getElementById('nm');try{nm.value=localStorage.getItem('elkName')||''}catch(e){}
  renderHS(document.getElementById('hs2'));document.getElementById('win').classList.add('on');let busy=false;

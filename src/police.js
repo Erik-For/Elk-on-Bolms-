@@ -2324,7 +2324,7 @@ const POLICE = (() => {
         disengageAllPolice();
         playAudio('sanctuary');
         burst(elkX, safeH(elkX, elkZ) + 1.5, elkZ, 18, [0.35, 0.88, 0.56], 5.5, 0.2, 0.85, 4);
-        say('FRISTAD! De urgamla stenarna på Bolmsö dolde dina spår. Inte längre efterlyst!', 3400);
+        say('FRISTAD! Skeppsättningens urgamla stenar dolde dina spår. Inte längre efterlyst!', 3400);
         notifyStars(0, false);
         notifyArrest(0);
         return true;

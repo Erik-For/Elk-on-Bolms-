@@ -1,14 +1,16 @@
 // The family at Hjärtsvik / Hjärtstorp.
-//   Urban & Lisa (grandparents) live in the big house down by the lake (house 2). Urban is handled in barn.js.
+//   Urban & Lisa (grandparents) live in the big house down by the lake (house 2). Urban is handled in barn.js,
+//   except his food-shopping trips in the Kia to ICA To Go in Tannåker, which are run here with the other cars.
 //   Their children: Åsa (married to Oskar; sons Vidar and Jonathan) lives in the upper house by the barn (house 10);
 //   Gösta (lives with Yvonne; children Elin, Alva and Erik) hangs around both houses.
 //   Everyone bikes up and down between the houses and leaves the bikes lying on the ground in front of them.
-//   Oskar rides his mountain bike through the terrain, Åsa runs (often north via Perstorp), Gösta takes the boat out
+//   Oskar rides his mountain bike through the terrain, Åsa runs all the way to Perstorp and back, Gösta takes the boat out
 //   and sometimes swims with Yvonne, who swims around the small island. The kids fight with tree swords, drive a toy
 //   tractor, shoot at the soft-air range, fish from the shore, play in the woods and bike around.
 const FAMILY = (() => {
   function create(ENG, opts) {
     const { F, hAt, inBuilding, say, boat } = opts;
+    const U = opts.urban || null;   // Urban's state from barn.js (for his shopping trips in the Kia)
     const deckY = opts.deckY || (() => null);
     const S = F.spots;
     let seed = 4242;
@@ -181,8 +183,7 @@ const FAMILY = (() => {
       } else if (a.name === 'Åsa') {
         if (r < 0.6 && F.run.length > 2) {
           travel(a, F.run[0][0], F.run[0][1]);
-          const k = Math.max(2, Math.floor(F.run.length * (0.35 + rnd() * 0.65)));   // different distances
-          const out = F.run.slice(0, k);
+          const out = F.run;   // all the way to Perstorp, then back
           a.q.push({ t: 'path', road: true, pts: out, mode: 'jog' });
           a.q.push({ t: 'path', road: true, pts: out.slice().reverse(), mode: 'jog' });
           a.q.push({ t: 'do', act: 'stretch', dur: 8 });
@@ -297,12 +298,13 @@ const FAMILY = (() => {
     });
     let boardHome = true;   // the surfboard leans against house 10 unless it is out on a roof
     const routeLen = pts => { const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return c; };
-    function startTrip(car) {
-      const surf = boardHome && car.kind !== 'kia' && rnd() < 0.5;
+    function startTrip(car, errand) {
+      const surf = !errand && boardHome && car.kind !== 'kia' && rnd() < 0.5;
+      car.errand = errand || null;
       const pts = [[car.x, car.z]].concat(surf ? F.carRoutes.surf : F.carRoutes.out);
       car.path = pts; car.cum = routeLen(pts); car.d = 0; car.dir = 1; car.surf = surf; car.stopped = false;
       car.state = 'out'; car.v = 0;
-      car.away = surf ? 900 + rnd() * 900 : 180 + rnd() * 240;    // surf in Halmstad: hours in real life, a long while here
+      car.away = surf ? 900 + rnd() * 900 : errand === 'food' ? 200 + rnd() * 160 : 180 + rnd() * 240;    // surf in Halmstad: hours in real life, a long while here
       if (surf) {   // where along the route is the stop at house 10?
         let bi = 0, bd = 1e9;
         pts.forEach((p, i) => { const dd = Math.hypot(p[0] - SURF_AT[0], p[1] - SURF_AT[1]); if (dd < bd && i < pts.length / 2) { bd = dd; bi = i; } });
@@ -320,6 +322,12 @@ const FAMILY = (() => {
       for (const car of CARS) {
         if (car.state === 'parked') {
           car.t -= dt;
+          // Urban takes the Kia to ICA To Go in Tannåker to buy food (most of the Kia's trips)
+          if (car.t <= 0 && car.kind === 'kia' && U && U.state === 'idle' && U.home === 0 && (U.wait || 0) <= 0 && rnd() < 0.7) {
+            U.state = 'tocar'; U.atCar = false; U.tx = car.park.x + 2; U.tz = car.park.z + 1;
+            car.state = 'waitUrban'; car.t = 150;
+            continue;
+          }
           if (car.t <= 0) {
             // the owner walks over and gets in
             const who = car.drivers.map(byName).filter(a => a && !a.inCar && a.mode !== 'swim' && a.act !== 'boat');
@@ -328,6 +336,14 @@ const FAMILY = (() => {
             a.q = []; travel(a, car.park.x + 2, car.park.z + 1); a.q.push({ t: 'car', car });
             car.state = 'waiting'; car.driver = a; car.t = 120;
           }
+        } else if (car.state === 'waitUrban') {
+          car.t -= dt;
+          if (U && U.atCar) {
+            U.state = 'incar'; U.atCar = false;
+            car.driver = { name: 'Urban', urban: true };
+            startTrip(car, 'food');
+            if (Math.hypot(elk.x - car.x, elk.z - car.z) < 30) say(pick(['Urban: "Jag kör bort till ICA i Tannåker och handlar lite mat. Lisa vill ha färsk potatis."', 'Urban: "Nu ska jag till Tannåker och handla. Behöver du något, älgen? Nej, du har ju äpplena."']), 3600);
+          } else if (car.t <= 0) { if (U && U.state === 'tocar') U.state = 'idle'; car.state = 'parked'; car.t = 300; }
         } else if (car.state === 'waiting') {
           car.t -= dt;
           if (car.t <= 0) { car.state = 'parked'; car.t = 300; }
@@ -360,12 +376,21 @@ const FAMILY = (() => {
           car.x = x - Math.cos(hh) * car.lane + (car.ox || 0); car.z = z + Math.sin(hh) * car.lane + (car.oz || 0); car.h = hh + (car.oh || 0);
           const g = Math.max(0.2, hAt(x, z)), dk = deckY(x, z, g + 3);
           car.y = dk !== null ? Math.max(dk, g) : g;
-          if (car.dir > 0 && car.d >= total) { car.state = 'away'; car.t = car.away; }
+          if (car.dir > 0 && car.d >= total) {
+            car.state = 'away'; car.t = car.away;
+            // shopping: the Kia stands parked by ICA To Go while Urban is inside (other trips drive on, out of sight)
+            // (as an offset, so on the way home it eases back onto the road instead of jumping)
+            if (car.errand === 'food') { const px = -Math.cos(car.h) * 4, pz = Math.sin(car.h) * 4; car.ox = (car.ox || 0) + px; car.oz = (car.oz || 0) + pz; car.x += px; car.z += pz; car.y = Math.max(0.2, hAt(car.x, car.z)); }
+          }
           if (car.dir < 0 && car.d <= 0) {
-            car.state = 'parked'; car.x = car.park.x; car.z = car.park.z; car.h = car.park.h; car.y = Math.max(0.2, hAt(car.x, car.z));
+            car.state = 'parked'; car.ox = 0; car.oz = 0; car.oh = 0; car.x = car.park.x; car.z = car.park.z; car.h = car.park.h; car.y = Math.max(0.2, hAt(car.x, car.z));
             car.t = 400 + rnd() * 600;
             const a = car.driver;
-            if (a) { a.inCar = null; a.x = car.park.x + 2.2; a.z = car.park.z + 1; a.q = []; }
+            if (a && a.urban) {   // Urban is home with the shopping
+              if (U) Object.assign(U, { state: 'idle', home: 0, x: car.park.x + 2.2, z: car.park.z + 1, tx: U.homes0 ? U.homes0[0] : car.park.x + 2.2, tz: U.homes0 ? U.homes0[1] : car.park.z + 1, t: 40 + rnd() * 40 });
+              if (Math.hypot(elk.x - car.x, elk.z - car.z) < 30) say('Urban: "Hemma igen! Det blev mat för hela veckan från ICA i Tannåker."', 3200);
+            } else if (a) { a.inCar = null; a.x = car.park.x + 2.2; a.z = car.park.z + 1; a.q = []; }
+            car.driver = null; car.errand = null;
           }
         } else if (car.state === 'away') {
           car.t -= dt;
@@ -381,7 +406,7 @@ const FAMILY = (() => {
       const fx = Math.sin(eh), fz = Math.cos(eh), ix = ex + fx * 2.6, iz = ez + fz * 2.6, nx = ex + fx * 1.1, nz = ez + fz * 1.1;
       let hit = null;
       for (const car of CARS) {
-        if (car.state === 'away' || (car.ramCd || 0) > 0) continue;
+        if ((car.state === 'away' && car.errand !== 'food') || (car.ramCd || 0) > 0) continue;
         const r = 2.3 + 1.9;
         if (Math.hypot(car.x - ix, car.z - iz) > r && Math.hypot(car.x - nx, car.z - nz) > r - 0.3) continue;
         let dx = car.x - ex, dz = car.z - ez; const l = Math.hypot(dx, dz) || 1;
@@ -402,7 +427,8 @@ const FAMILY = (() => {
         car.ramCd = Math.max(0, (car.ramCd || 0) - dt); car.hazard = Math.max(0, (car.hazard || 0) - dt); car.wob = Math.max(0, (car.wob || 0) - dt * 0.3);
         if (!car.kvx && !car.kvz && !car.spin) continue;
         const mx = car.kvx * dt, mz = car.kvz * dt;
-        if (car.state === 'parked' || car.state === 'waiting') { car.x += mx; car.z += mz; car.h += car.spin * dt; car.y = Math.max(0.2, hAt(car.x, car.z)); }
+        if (car.state === 'away') { car.ox = (car.ox || 0) + mx; car.oz = (car.oz || 0) + mz; car.oh = (car.oh || 0) + car.spin * dt; car.x += mx; car.z += mz; car.h += car.spin * dt; car.y = Math.max(0.2, hAt(car.x, car.z)); }
+        else if (car.state === 'parked' || car.state === 'waiting' || car.state === 'waitUrban') { car.x += mx; car.z += mz; car.h += car.spin * dt; car.y = Math.max(0.2, hAt(car.x, car.z)); }
         else { car.ox = (car.ox || 0) + mx; car.oz = (car.oz || 0) + mz; car.oh = (car.oh || 0) + car.spin * dt; }
         const d = Math.exp(-dt * 3.2);
         car.kvx *= d; car.kvz *= d; car.spin *= d;
@@ -419,7 +445,7 @@ const FAMILY = (() => {
 
     function drawCars(eye, far) {
       for (const car of CARS) {
-        if (car.state === 'away') continue;
+        if (car.state === 'away' && car.errand !== 'food') continue;
         if (Math.hypot(eye[0] - car.x, eye[2] - car.z) > far) continue;
         const dn = car.dents || 0, wob = Math.sin(performance.now() / 60) * (car.wob || 0) * 0.4;
         const Mc = M4.ch(M4.T(car.x, car.y, car.z), M4.RY(car.h), M4.RZ(dn * 0.018 * (car.kind === 'kia' ? -1 : 1) + wob), M4.RX(dn * 0.01));
@@ -598,7 +624,17 @@ const FAMILY = (() => {
         mx.beginPath(); mx.arc(x, y, (big ? 3 : 2.4) * Math.max(1, k * 0.5), 0, 7); mx.fill(); mx.stroke();
       }
     }
-    function reset() { /* the family just carries on */ }
+    function reset() {
+      // The family just carries on, except Urban's shopping trip: barn.reset() puts Urban back in his yard,
+      // so the Kia goes back to its parking spot too (otherwise it would drive home with nobody in it).
+      for (const car of CARS) {
+        if (car.state === 'waitUrban' || (car.driver && car.driver.urban)) {
+          Object.assign(car, { state: 'parked', driver: null, errand: null, x: car.park.x, z: car.park.z, h: car.park.h, ox: 0, oz: 0, oh: 0, v: 0, t: 300 });
+          car.y = Math.max(0.2, hAt(car.x, car.z));
+        }
+      }
+      if (U) U.atCar = false;
+    }
     return { people: P, cars: CARS, update, draw, minimap, reset, ramCars };
   }
   return { create };
