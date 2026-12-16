@@ -1,5 +1,7 @@
 // Urban, the barn keys and the old grey tractor at Hjärtstorp.
 // Urban hangs around house 2 (the start house) and Gärdstorp (house 10), and now and then bikes between them.
+// Now and then he drives the black Kia to ICA To Go in Tannåker to buy food (the trip itself is run by family.js,
+// which sets ur.state to 'tocar' and then 'incar'; while he is in the car he is not drawn here).
 // Meet him and he hands over the keys to the long barn by house 10. With the keys, the double door at the
 // barn's northern end swings open; inside stands an old grey tractor the elk can drive anywhere on land.
 const BARN = (() => {
@@ -108,6 +110,7 @@ const BARN = (() => {
     }
     const homeSpot = k => k === 0 ? P[0] : P[P.length - 1];
     const ur = { home: 0, state: 'idle', t: 12, x: P[0][0], z: P[0][1], h: 0, d: 0, dir: 1, tx: P[0][0], tz: P[0][1], ph: 0, talkCd: 0, wait: 0 };
+    ur.homes0 = P[0];   // where he potters about at house 2 (family.js sends him back here after shopping)
     const tr = { x: 0, z: 0, h: 0, v: 0, steer: 0, aboard: false, armed: true, pitch: 0, roll: 0 };
     const st = { keys: false, doorA: 0, open: false };
     function parkTractor() {
@@ -116,7 +119,7 @@ const BARN = (() => {
     }
     function reset() {
       st.keys = false; st.doorA = 0; st.open = false;
-      Object.assign(ur, { home: 0, state: 'idle', t: 12, x: P[0][0], z: P[0][1], d: 0, dir: 1, tx: P[0][0], tz: P[0][1], talkCd: 0, wait: 0 });
+      Object.assign(ur, { atCar: false, home: 0, state: 'idle', t: 12, x: P[0][0], z: P[0][1], d: 0, dir: 1, tx: P[0][0], tz: P[0][1], talkCd: 0, wait: 0 });
       parkTractor();
     }
     reset();
@@ -146,6 +149,7 @@ const BARN = (() => {
     let elkNow = null;
     function update(dt, elk, started) {
       elkNow = elk;
+      if (ur.state === 'incar') return;   // off shopping in the Kia: family.js moves the car
       ur.talkCd = Math.max(0, ur.talkCd - dt);
       const ed = Math.hypot(elk.x - ur.x, elk.z - ur.z);
       // Urban notices the elk: stops, turns and talks
@@ -156,13 +160,20 @@ const BARN = (() => {
           st.keys = true;
           say('Urban: "Hej där, älgen! Är det ladnycklarna du är ute efter? Varsågod. Gamla traktorn står i långladan vid Gärdstorp, porten är på norra gaveln." (Du har fått ladnycklarna: traktorn står i långladan vid Gärdstorp, porten är på norra gaveln.)', 7500);
         } else {
-          say(['Urban: "Kör försiktigt med traktorn nu!"', 'Urban: "Fin dag idag, va?"', 'Urban: "Har du sett stenmuren vid vägen? Den är över tvåhundra år gammal!"'][Math.floor(Math.random() * 3)], 3200);
+          say(['Urban: "Kör försiktigt med traktorn nu!"', 'Urban: "Fin dag idag, va?"', 'Urban: "Har du sett stenmuren vid vägen? Den är över tvåhundra år gammal!"', 'Urban: "Jag ska nog ta Kian till ICA i Tannåker och handla lite mat sen."'][Math.floor(Math.random() * 4)], 3200);
         }
       }
       if (ur.wait > 0) {
         ur.wait -= dt;
         ur.h = Math.atan2(elk.x - ur.x, elk.z - ur.z);
         if (ur.state === 'bike') ur.ph = 0;
+      } else if (ur.state === 'tocar') {
+        // walking over to the Kia by the access road (family.js puts him in it when he gets there)
+        const dx = ur.tx - ur.x, dz = ur.tz - ur.z, L = Math.hypot(dx, dz);
+        if (L > 0.4) {
+          const s = Math.min(L, 1.3 * dt); ur.x += dx / L * s; ur.z += dz / L * s; ur.h = Math.atan2(dx, dz); ur.ph += dt * 6;
+          TRAFFIC.report('urban', ur.x, ur.z, ur.h, 1.3, 'ped');
+        } else ur.atCar = true;
       } else if (ur.state === 'idle') {
         ur.t -= dt;
         // potter about the yard
@@ -285,7 +296,7 @@ const BARN = (() => {
         ENG.draw(tractorMs, Tm);
         ENG.draw(wheelMs, M4.ch(Tm, M4.T(...WHEEL_AT), M4.RX(WHEEL_TILT), M4.RY(-(tr.wheel || 0) * 1.4)));
       }
-      if (Math.hypot(eye[0] - ur.x, eye[2] - ur.z) < (shadow ? 90 : 260)) {
+      if (ur.state !== 'incar' && Math.hypot(eye[0] - ur.x, eye[2] - ur.z) < (shadow ? 90 : 260)) {
         const gy = Math.max(0.2, hAt(ur.x, ur.z));
         const dist = Math.hypot(eye[0] - ur.x, eye[2] - ur.z), now = performance.now() / 1000;
         const moving = Math.hypot(ur.tx - ur.x, ur.tz - ur.z) > 0.3 && ur.wait <= 0;
@@ -317,8 +328,10 @@ const BARN = (() => {
     }
     function minimap(P2, mx, big, k) {
       const [x, y] = P2(ur.x, ur.z), r = (big ? 4.5 : 3.6) * (k || 1) * 0.6;
-      mx.fillStyle = '#3d7bff'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5;
-      mx.beginPath(); mx.arc(x, y, r + 1.5, 0, 7); mx.fill(); mx.stroke();
+      if (ur.state !== 'incar') {   // no dot while he is out shopping in the Kia
+        mx.fillStyle = '#3d7bff'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5;
+        mx.beginPath(); mx.arc(x, y, r + 1.5, 0, 7); mx.fill(); mx.stroke();
+      }
       if (st.keys) {
         const [bx, by] = P2(dcx, dcz);
         mx.font = `${Math.round((big ? 16 : 13) * (k || 1) * 0.6)}px system-ui,sans-serif`;

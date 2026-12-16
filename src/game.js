@@ -552,7 +552,7 @@
   window.__barn = BARNX;
   // The rest of the family: Lisa, Gösta, Yvonne, Åsa, Oskar and the kids Vidar, Jonathan, Elin, Alva and Erik
   const FAMX = Wd.family && typeof FAMILY !== 'undefined' ? FAMILY.create(ENG, {
-    F: Wd.family, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms), boat: BOATX,
+    F: Wd.family, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms), boat: BOATX, urban: BARNX ? BARNX.urban : null,
     deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
   }) : null;
   window.__fam = FAMX;
@@ -782,7 +782,7 @@
 
   // ---------- Apples, Dynamic Loot Drops & Viking Sanctuaries ----------
   const APPLES = (Wd.apples || []).map(a => ({ x: a[0], z: a[1], yard: !!a[2], got: false }));
-  const APPLE_GOAL = 25;
+  const APPLE_GOAL = APPLES.length || 30;   // a full run is every apple on the map (30)
   document.getElementById('tot').textContent = APPLE_GOAL;
 
   // Dynamic loot drops from Elk Tax (villagers) & apple crate raids
@@ -805,7 +805,7 @@
   // Ancient Bolmsö Viking Stone Ship Sanctuaries (Skeppsättning) — instant Wanted Star clear!
   const SANCTUARIES = (Wd.sanctuaries && Wd.sanctuaries.length) ? Wd.sanctuaries : [
     { x: 78, z: -48, r: 0.4, name: 'Bollstad Skeppsättning' },
-    { x: 96, z: 572, r: -0.6, name: 'Domarringen i söder' },
+    { x: 96, z: 572, r: -0.6, name: 'Skeppsättningen i söder' },
   ];
 
   // ---------- UI Elements ----------
@@ -902,7 +902,7 @@
     document.getElementById('end-title').textContent = title;
     document.getElementById('end-sub').textContent = sub;
     const st = POLICE.getStats();
-    document.getElementById('st-apples').textContent = got + ' / ' + APPLES.length;
+    document.getElementById('st-apples').textContent = got + ' / ' + APPLE_GOAL;
     document.getElementById('st-chaos').textContent = st.chaos;
     document.getElementById('st-stars').textContent = st.maxStars + ' ★';
     document.getElementById('st-smashed').textContent = st.smashed + st.carsRammed + famCarsRammed;
@@ -930,7 +930,7 @@
     if (typeof window.showWin === 'function') {
       window.showWin(Math.max(runT, got + 0.5), got, allDone);
     } else {
-      showEndScreen('win', allDone ? 'BOLMSÖMÄSTARE!' : 'RUNDAN SPARAD', 'Äpplen ätna: ' + got + ' / ' + APPLES.length);
+      showEndScreen('win', allDone ? 'BOLMSÖMÄSTARE!' : 'RUNDAN SPARAD', 'Äpplen ätna: ' + got + ' / ' + APPLE_GOAL);
     }
   }
 
@@ -1301,8 +1301,8 @@
       try { cv.requestPointerLock(); } catch (e) {}
     }
     say(isTouch
-      ? 'Hitta alla ' + APPLES.length + ' äpplen, eller tryck Stånga för att slå sönder saker och locka dit POLISEN!'
-      : 'Hitta alla ' + APPLES.length + ' äpplen, eller klicka/tryck F för att slå sönder saker och locka dit POLISEN!', 3500);
+      ? 'Hitta alla ' + APPLE_GOAL + ' äpplen, eller tryck Stånga för att slå sönder saker och locka dit POLISEN!'
+      : 'Hitta alla ' + APPLE_GOAL + ' äpplen, eller klicka/tryck F för att slå sönder saker och locka dit POLISEN!', 3500);
   });
 
   document.getElementById('resume').addEventListener('click', () => {
@@ -1517,12 +1517,12 @@
         nz = br.z - U * s + V * c;
         if (borderWarnCd <= 0) {
           borderWarnCd = 3.5;
-          say('Vägen är avstängd: Bolmsöbron och skogsbommen!', 2400);
+          say('Här är vägen avstängd. Ta en annan väg runt.', 2400);
         }
       }
     }
 
-    // 360-degree Lake Bolmen Deep-Water Current — prevents the elk from swimming off Bolmsö Island!
+    // 360-degree Lake Bolmen Deep-Water Current — the elk can't swim off Bolmsö; the ways off are the bridges and the ferry
     const deckNext = deckInfoAt(nx, nz, elk.y);
     const hNext = hAt(nx, nz);
     const nearOuterEdge = nx < PLAY.x0 + 42 || nx > PLAY.x1 - 42 || nz < PLAY.z0 + 42 || nz > PLAY.z1 - 42;
@@ -1546,14 +1546,14 @@
       nz += (gz / gl) * push;
       if (borderWarnCd <= 0) {
         borderWarnCd = 3.8;
-        say('Djupa Bolmen! Den kalla strömmen är för stark för att lämna ön.', 2600);
+        say('Djupa Bolmen! Strömmen är för stark att simma i. Ta bron eller färjan om du vill lämna ön.', 2600);
       }
     }
 
     const edgePad = Wd.play ? 2 : 10;
     if (Wd.play && (nx < PLAY.x0 + edgePad || nx > PLAY.x1 - edgePad || nz < PLAY.z0 + edgePad || nz > PLAY.z1 - edgePad) && borderWarnCd <= 0) {
       borderWarnCd = 3.8;
-      say('Här tar kartan slut. Bolmsö fortsätter, men spelet slutar här.', 2400);
+      say('Här tar kartan slut. Längre än så kommer du inte.', 2400);
     }
     nx = Math.max(PLAY.x0 + edgePad, Math.min(PLAY.x1 - edgePad, nx));
     nz = Math.max(PLAY.z0 + edgePad, Math.min(PLAY.z1 - edgePad, nz));
@@ -2131,6 +2131,7 @@
       mx.arc(sx, sy, r, 0, 7);
       mx.fill();
       mx.stroke();
+      if (mmBig) { const k = W / Math.max(40, mm.clientWidth || W); mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Skeppsättning', sx + 7 * k, sy + 4 * k); }
     }
 
     // Dynamic loot drops (bright pulsing gold/cyan blips!)

@@ -14,3 +14,7 @@ grant select, insert on public.scores to anon;
 alter table public.scores add column if not exists apples int not null default 25 check (apples between 1 and 25);
 alter table public.scores drop constraint if exists scores_time_s_check;
 alter table public.scores add constraint scores_time_s_check check (time_s > apples and time_s < 36000);
+
+-- Update 3: a full run is now 30 apples. Run once.
+alter table public.scores drop constraint if exists scores_apples_check;
+alter table public.scores add constraint scores_apples_check check (apples between 1 and 30);

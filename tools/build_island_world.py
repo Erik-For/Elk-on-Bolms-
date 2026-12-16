@@ -931,7 +931,8 @@ for k in range(14):
         if _hgrid(x, z) > 1.0 and not _in_bld(x, z, 4):
             _mtb.append([round(x, 1), round(z, 1)]); break
 _mtb = [_spots["upperYard"]] + _mtb + [_spots["upperYard"]]
-# Åsa's run: from the upper house along the roads to Perstorp in the north and back
+# Åsa's run: from the upper house along the roads to Perstorp in the north and back. (Ortnamn also has a
+# second "Perstorp" label out in the lake at about -630,-3752; the village with its houses is this one.)
 RUN = _route_on_roads(_spots["upperYard"], (420.0, -2870.3), (-900, -3300, 1500, 600))
 print(f"family: run {sum(math.dist(a, b) for a, b in zip(RUN, RUN[1:])):.0f} m, swim ring {len(SWIM)} pts, mtb {len(_mtb)} pts, spots {_spots}")
 # The family's three cars, parked where the owner marked them by the access road. Trips leave the island
@@ -1026,6 +1027,24 @@ for s in stops:
 tractor = {"path": [[round(x, 1), round(z, 1)] for x, z in thin], "stops": stops, "speed": 7.5, "wait": 14}
 print(f"tractor route {total / 1000:.1f} km one way, {len(thin)} points, stops {[s['name'] for s in stops]}")
 
+# The family's car trips follow the real roads: the local roads from the access road out to the main road,
+# then the tractors' road (over the Tannåker bridges) to the shop. (The local road graph alone has a gap at
+# the bridges, which made the cars drive in a straight line across the lake.)
+_tp = tractor["path"]
+_shop_i = next(s["i"] for s in stops if s["name"] == "Tannåker shop")
+_hi = min(range(_shop_i + 1), key=lambda k: math.dist(_tp[k], _entry))
+_lead = _route_on_roads(_entry, tuple(_tp[_hi]), _box)
+if len(_lead) > 2 and math.dist(_lead[-1], _tp[_hi]) < 15:
+    _road_out = [list(_entry)] + _lead + _tp[_hi + 1:_shop_i + 1]
+    CAR_ROUTES["out"] = _road_out
+    _r10 = _route_on_roads(tuple(URBAN["path"][-1]), tuple(_tp[_hi]), _box)
+    if len(_r10) > 2 and math.dist(_r10[-1], _tp[_hi]) < 15:
+        CAR_ROUTES["surf"] = [list(_entry)] + _to10 + _r10[1:] + _tp[_hi + 1:_shop_i + 1]
+    else:
+        CAR_ROUTES["surf"] = [list(_entry)] + _to10 + list(reversed(_to10))[1:] + _road_out[1:]
+    FAMILY["carRoutes"] = CAR_ROUTES
+print("car routes on roads", {k: (round(sum(math.dist(a, b) for a, b in zip(v, v[1:]))), len(v)) for k, v in CAR_ROUTES.items()})
+
 # ---------------- biome (r meadow, g forest floor, b gravel/dirt, a mown lawn) ----------------
 rgba = np.zeros((BH, BW, 4), np.float32)
 rgba[..., 1] = np.isin(LC, (2, 3))
@@ -1054,8 +1073,8 @@ OLD = (ROOT / "src" / "world.js").read_text(encoding="utf-8")
 old = json.JSONDecoder().raw_decode(OLD[OLD.index("{"):])[0] if '"stream"' not in OLD[:2000] else json.load(open(ROOT / "tools" / "bollstad_objects.json"))
 json.dump({k: old[k] for k in ("props", "npcs", "buoys", "apples", "sanctuaries", "jetty")}, open(ROOT / "tools" / "bollstad_objects.json", "w"))
 props = [p for p in old["props"] if in_core(p["x"], p["z"])]
-# the owner: around houses 2 and 10 there should be no other cars than the family's own three
-props = [p for p in props if not (p["t"] == "car" and min(math.dist((p["x"], p["z"]), W2(6.6, -1.2)), math.dist((p["x"], p["z"]), W2(265.2, 212.7))) < 60)]
+# the owner: around houses 2 and 10 (Gärdstorp) there should be no other cars than the family's own three
+props = [p for p in props if not (p["t"] == "car" and min(math.dist((p["x"], p["z"]), W2(6.6, -1.2)), math.dist((p["x"], p["z"]), W2(265.2, 212.7))) < 250)]
 npcs = [n for n in old["npcs"] if in_core(n["x"], n["z"])]
 buoys = [b for b in old["buoys"] if in_core(*b)]
 apples = [a for a in old["apples"] if in_core(a[0], a[1])][:12]
@@ -1086,11 +1105,12 @@ while len(wolves) < 10:
     p = land(lambda x, z: lc_at(x, z) == 2 and not in_core(x, z, 400) and math.hypot(x - church[0], z - church[1]) > 500)
     if p and all(math.hypot(p[0] - w["x"], p[1] - w["z"]) > 900 for w in wolves):
         wolves.append({"x": round(p[0], 1), "z": round(p[1], 1), "homeX": round(p[0], 1), "homeZ": round(p[1], 1), "patrolR": 70.0})
-sanct = [s for s in old["sanctuaries"] if s["name"] == "Änga berget"]
+# Viking stone ship settings: always called skeppsättningar in the game (never domarringar)
+sanct = [dict(s, name="Skeppsättningen vid Änga berget") for s in old["sanctuaries"] if s["name"] in ("Änga berget", "Skeppsättningen vid Änga berget")]
 kx, kz = land(lambda x, z: lc_at(x, z) in (4, 5), (church[0] + 60, church[1] - 150, church[0] + 260, church[1] + 150)) or (church[0] + 120, church[1])
 bx, bz = land(lambda x, z: lc_at(x, z) in (2, 5), (bakarebo[0] - 250, bakarebo[1] - 250, bakarebo[0] + 250, bakarebo[1] + 250)) or bakarebo
-sanct += [{"x": round(kx, 1), "z": round(kz, 1), "r": 0.6, "name": "Kyrkbyns gravfält"},
-          {"x": round(bx, 1), "z": round(bz, 1), "r": -0.4, "name": "Bakarebo stensättning"}]
+sanct += [{"x": round(kx, 1), "z": round(kz, 1), "r": 0.6, "name": "Skeppsättningen vid Kyrkbyns gravfält"},
+          {"x": round(bx, 1), "z": round(bz, 1), "r": -0.4, "name": "Skeppsättningen vid Bakarebo"}]
 
 names = []
 for f in json.load(open(I / "ortnamn.geojson"))["features"]:

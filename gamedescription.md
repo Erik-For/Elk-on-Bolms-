@@ -78,7 +78,7 @@ The people living around the start, as the owner described them. Their exact act
 **What they do**
 - **Biking and messy bikes:** people bike up and down between the houses a lot. They leave the bikes carelessly on the ground in front of the houses, so it's a bit of a mess.
 - **Oskar** takes his **mountain bike** around the terrain.
-- **Åsa** **runs**, different distances, typically **all the way up to Perstorp in the north** and back. She runs fast (the owner asked for her running speed to be raised by 50%).
+- **Åsa** **runs** **all the way up to Perstorp in the north** and back. She runs fast (the owner asked for her running speed to be raised by 50%).
 - **Vidar and Jonathan:**
   - fight with **tree swords**;
   - drive around with their **toy tractor**;
