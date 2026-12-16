@@ -78,7 +78,7 @@ The people living around the start, as the owner described them. Their exact act
 **What they do**
 - **Biking and messy bikes:** people bike up and down between the houses a lot. They leave the bikes carelessly on the ground in front of the houses, so it's a bit of a mess.
 - **Oskar** takes his **mountain bike** around the terrain.
-- **Åsa** **runs**, different distances, typically **via Perstorp up north**. She runs fast (the owner asked for her running speed to be raised by 50%).
+- **Åsa** **runs**, different distances, typically **all the way up to Perstorp in the north** and back. She runs fast (the owner asked for her running speed to be raised by 50%).
 - **Vidar and Jonathan:**
   - fight with **tree swords**;
   - drive around with their **toy tractor**;
@@ -100,8 +100,9 @@ The people living around the start, as the owner described them. Their exact act
   - a **red Ford**, owned by Åsa and Oskar;
   - an **ocean-race blue Volvo XC90**, owned by Gösta;
   - a **black Kia EV6**, owned by Urban and Lisa.
-- **No other cars** should be around these houses.
+- **No other cars** should be around these houses: the only parked cars near house 2 and Gärdstorp are the family's three.
 - **Driving away:** sometimes, not that often, the owners get into their cars, drive away and later come back.
+- **Food shopping:** sometimes **Urban** drives away in the Kia to **buy food at ICA To Go in Tannåker**, and then drives back home.
 - **Surf trips:** sometimes they first stop at **house 10**, pick up a **surfboard**, put it on the roof and drive off to **surf in Halmstad** for a few hours.
 - **All cars can be rammed by the elk, including the family's cars by the first house.**
 
@@ -185,6 +186,11 @@ The people living around the start, as the owner described them. Their exact act
 ### The ferry to the mainland
 - You can **take the ferry (Bolmsöleden) to the mainland in the northwest** (Sunnaryd), and back again.
 
+### Leaving the island
+- The elk **can leave Bolmsö** in two ways: **over the bridges** in the east (to Tannåker) and **with the ferry** in the north-west (to Sunnaryd).
+- On the mainland the elk can go **as far as the map reaches**.
+- Swimming off the island is still not a way out: deep-water currents push the elk back towards the shore.
+
 ### Traffic rules
 - **Everyone keeps right.** Tractors, cars, bikes, pedestrians and elks all keep to the right when they meet another road user, so nobody passes through anyone else.
 
@@ -246,7 +252,8 @@ The intent of Erik's PRs #1–#3, which build on the above. The world size in PR
 - Swedish buildings, dry-stone walls, a sky with a horizon, and the lake.
 
 ### Apples (PR #1)
-- Collect apples around the island. The leaderboard counts apples (25 in Erik's version) plus the run time.
+- Collect apples around the island. The leaderboard counts apples plus the run time.
+- There are **30 apples**, and a full run means eating all 30 (Erik's version had 25).
 
 ### Police (PR #1)
 - A GTA-style 1–5 star wanted system with Swedish police ("Polis"):
@@ -271,7 +278,7 @@ The intent of Erik's PRs #1–#3, which build on the above. The world size in PR
 ### Escaping the police (PR #2)
 - Police have vision cones that show on the radar.
 - A "Spotted / Evading" countdown, which runs faster in deep forest and in the lake.
-- Viking stone ship settings ("skeppsättningar") act as sanctuaries that clear your wanted level.
+- Viking stone ship settings ("skeppsättningar") act as sanctuaries that clear your wanted level. In the game they are always called skeppsättningar, never domarringar.
 
 ### Phone fix (PR #2)
 - Fast taps must not zoom the page.
@@ -279,7 +286,4 @@ The intent of Erik's PRs #1–#3, which build on the above. The world size in PR
 ### The island and the lake around it (PR #3)
 - The whole island, with low-detail mainland shores around Lake Bolmen.
 - The bridge (Bolmsöbron), the ferry (Bolmsöleden) with a yellow car ferry, and Bolmsö church.
-- The elk cannot leave the island:
-  - The bridge is blocked by roadworks.
-  - The ferry pier has a closed boom gate.
-  - Deep-water currents push you back.
+- *Superseded by the owner:* in PR #3 the elk could not leave the island (roadworks on the bridge, a closed boom gate at the ferry, deep-water currents). Now the bridges and the ferry are open; see "Leaving the island" in section 4. Only the deep-water currents remain.
