@@ -8,7 +8,7 @@ All changes to this game must follow [CONSTITUTION.md](CONSTITUTION.md). Read it
 
 ## What the game is
 
-- [gamedescription.md](gamedescription.md) describes what the game should be. Treat it as the specification, and keep it up to date when you change gameplay or the world (constitution rule 3).
+- [gamedescription.md](gamedescription.md) describes what the game should be. Treat it as the specification, and keep it up to date when you change gameplay or the world (constitution rule 11).
 - [README.md](README.md) explains controls and how the code is organised.
 
 ## How the code is built
