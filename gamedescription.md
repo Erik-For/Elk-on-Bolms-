@@ -274,6 +274,7 @@ The intent of Erik's PRs #1–#3, which build on the above. The world size in PR
 - Robbing villagers with the bellow or the antler ram is rewarded with bonus apples and a fika cinnamon bun (kanelbulle), which gives a turbo gallop. It also calls the police.
 - Taking apples from a yard only causes trouble if a local sees it.
 - Small accidental bumps give a "neighbours are watching" warning instead of instant police.
+- Villagers jump aside when the elk trots or gallops close past them, but they only call the police if the elk is wanted or has just been up to mischief. Passing people peacefully never brings the police.
 
 ### Escaping the police (PR #2)
 - Police have vision cones that show on the radar.
