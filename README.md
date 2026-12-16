@@ -57,3 +57,6 @@ Lantmäteriet data is fetched by `.github/workflows/lantmateriet.yml` using the 
 - **Streaming:** `src/stream.js` builds terrain, forest and ground cover in 128 m tiles around the elk and frees tiles left behind. Buildings and roads are grouped in 512 m tiles, and a low-detail far landscape fills the view beyond.
 - **Houses outside Bollstad** are not added yet. OpenStreetMap or Lantmäteriet Byggnader can supply them later.
 - **Loading:** `index.html` reads `version.txt` and only re-downloads the game when it has changed.
+
+## Contributing
+Contributions are welcome. Every change must follow [CONSTITUTION.md](CONSTITUTION.md). Coding agents start from [AGENTS.md](AGENTS.md), and pull requests are reviewed by Claude using [REVIEW.md](REVIEW.md).
