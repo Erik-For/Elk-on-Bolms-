@@ -10671,14 +10671,16 @@ const POLICE = (() => {
 
       const d2Elk = dist2(v.x, v.z, elk.x, elk.z);
 
-      // Startle peaceful villagers if elk charges very close or is already heavily wanted
+      // Startle villagers if the elk charges very close or is already heavily wanted. They only ring 112 if the
+      // elk has been up to mischief (it is wanted, or there is still heat from something it just did): an elk that
+      // only trots or gallops past, doing no harm, makes them jump aside but never brings the police (rule 7).
       if (v.state === 'stroll') {
         const spookR = stars >= 2 ? 12 : (elk.sp > 7.5 ? 8.5 : 4.5);
         if (d2Elk < spookR * spookR && (elk.sp > 3.5 || stars >= 2)) {
           v.state = 'panic';
           v.panicT = 10 + Math.random() * 4;
           v.callT = 1.6 + Math.random() * 2.0;
-          v.called = false;
+          v.called = !(stars > 0 || heat > 0);
           villagersSpooked++;
         }
       }
