@@ -13703,10 +13703,11 @@ const FAMILY = (() => {
           if (car.dir > 0 && car.d >= total) {
             car.state = 'away'; car.t = car.away;
             // shopping: the Kia stands parked by ICA To Go while Urban is inside (other trips drive on, out of sight)
-            if (car.errand === 'food') { car.x -= Math.cos(car.h) * 4; car.z += Math.sin(car.h) * 4; car.y = Math.max(0.2, hAt(car.x, car.z)); }
+            // (as an offset, so on the way home it eases back onto the road instead of jumping)
+            if (car.errand === 'food') { const px = -Math.cos(car.h) * 4, pz = Math.sin(car.h) * 4; car.ox = (car.ox || 0) + px; car.oz = (car.oz || 0) + pz; car.x += px; car.z += pz; car.y = Math.max(0.2, hAt(car.x, car.z)); }
           }
           if (car.dir < 0 && car.d <= 0) {
-            car.state = 'parked'; car.x = car.park.x; car.z = car.park.z; car.h = car.park.h; car.y = Math.max(0.2, hAt(car.x, car.z));
+            car.state = 'parked'; car.ox = 0; car.oz = 0; car.oh = 0; car.x = car.park.x; car.z = car.park.z; car.h = car.park.h; car.y = Math.max(0.2, hAt(car.x, car.z));
             car.t = 400 + rnd() * 600;
             const a = car.driver;
             if (a && a.urban) {   // Urban is home with the shopping
@@ -13750,7 +13751,8 @@ const FAMILY = (() => {
         car.ramCd = Math.max(0, (car.ramCd || 0) - dt); car.hazard = Math.max(0, (car.hazard || 0) - dt); car.wob = Math.max(0, (car.wob || 0) - dt * 0.3);
         if (!car.kvx && !car.kvz && !car.spin) continue;
         const mx = car.kvx * dt, mz = car.kvz * dt;
-        if (car.state === 'parked' || car.state === 'waiting' || car.state === 'waitUrban' || car.state === 'away') { car.x += mx; car.z += mz; car.h += car.spin * dt; car.y = Math.max(0.2, hAt(car.x, car.z)); }
+        if (car.state === 'away') { car.ox = (car.ox || 0) + mx; car.oz = (car.oz || 0) + mz; car.oh = (car.oh || 0) + car.spin * dt; car.x += mx; car.z += mz; car.h += car.spin * dt; car.y = Math.max(0.2, hAt(car.x, car.z)); }
+        else if (car.state === 'parked' || car.state === 'waiting' || car.state === 'waitUrban') { car.x += mx; car.z += mz; car.h += car.spin * dt; car.y = Math.max(0.2, hAt(car.x, car.z)); }
         else { car.ox = (car.ox || 0) + mx; car.oz = (car.oz || 0) + mz; car.oh = (car.oh || 0) + car.spin * dt; }
         const d = Math.exp(-dt * 3.2);
         car.kvx *= d; car.kvz *= d; car.spin *= d;
