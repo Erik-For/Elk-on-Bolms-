@@ -2,6 +2,8 @@
 
 A standalone 3D WebGL2 browser game: you are an elk roaming Bollstad Hjärtstorp 2 and its expanded southern meadows on Bolmsö (Lake Bolmen, Småland). Eat every apple across the island—or cause chaos and outrun Ljungby Polis while dodging wild forest wolves. Works with no install: open `index.html` in any WebGL2 browser.
 
+**Vill du bidra utan att kunna programmera?** Läs [BIDRA.md](BIDRA.md) (på svenska).
+
 ## Controls
 - **Desktop**: Click **Start** (or the canvas) to lock your cursor for smooth 3D mouse look; press **Esc** anytime to release the cursor and pause.
   - **WASD / Arrow keys**: Move (`Shift` to gallop, `Space` to jump, `Scroll` to zoom)
