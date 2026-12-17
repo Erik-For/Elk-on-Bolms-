@@ -6,20 +6,35 @@ Area (WGS84 lon/lat): [13.685, 56.935, 13.75, 56.975]
 ## stac-hojd
 - 3 collections
 - `dsm-cog` Ythöjdmodell: 28 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `2025_e2-631_42_5025`
-- `dsm-skoglig-copc` Laserdata Skog: 14 items in area · NO ACCESS (HTTP 403) · asset `data` application/vnd.laszip+copc · item `25a032-63150_4225_25`
+- `dsm-skoglig-copc` Laserdata Skog: 14 items in area · ACCESS OK · asset `data` application/vnd.laszip+copc · item `25a032-63150_4225_25`
 - `dtm-cog` Markhöjdmodell: 2 items in area · ACCESS OK · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `631_41`
 
 ## stac-vektor
-- 6 collections
-- `belagenhetsadresser` Belägenhetsadresser: 2 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `0781`
-- `byggnader` Byggnader: 2 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `0781`
-- `ortnamn` Ortnamn: 1 items in area · ACCESS OK · asset `data` application/zip · item `ortnamn_se`
-- `fastighetsindelning` Fastighetsindelning: 4 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `1315`
+- 21 collections
+- `skordeomradesjv` Skördeområde: 0 items in area · no items here
+- `naturligtjordbruksomradesjv` Naturligt jordbruksområde: 0 items in area · no items here
+- `produktionsomrade8sjv` Jordbruksstatistiskt produktionsområde 8: 0 items in area · no items here
+- `landskapraa` Landskap: 0 items in area · no items here
+- `Polisregion` Administrativt område i Polismyndighetens geografiska indelning.: 0 items in area · no items here
+- `regsoscb` Regionalt statistikområde (RegSO): 0 items in area · no items here
+- `riksomradejsosjv` Jordbruksstatistiskt riksområde: 0 items in area · no items here
+- `desoscb` Demografiskt statistikområde (DeSO): 0 items in area · no items here
+- `statistisksmaortscb` Statistisk småort: 0 items in area · no items here
+- `regionjsosjv` Jordbruksstatistisk region: 0 items in area · no items here
+- `statistisktatortscb` Statistisk tätort: 0 items in area · no items here
+- `produktionsomrade18sjv` Jordbruksstatistiskt produktionsområde 18: 0 items in area · no items here
+- `statistisktverksamhetsomradescb` Statistiskt verksamhetsområde: 0 items in area · no items here
 - `marktacke` Marktäcke: 4 items in area · ACCESS OK · asset `data` application/zip · item `1315`
+- `ortnamn` Ortnamn: 1 items in area · ACCESS OK · asset `data` application/zip · item `ortnamn_se`
+- `byggnader` Byggnader: 2 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `0781`
+- `statistiskthandelsomradescb` Statistiskt handelsområde: 0 items in area · no items here
 - `kommun-lan-rike` Kommun, län och rike: 9 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `aktuell`
+- `statistisktfritidshusomradescb` Statistiskt fritidshusområde: 0 items in area · no items here
+- `belagenhetsadresser` Belägenhetsadresser: 2 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `0781`
+- `fastighetsindelning` Fastighetsindelning: 4 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `1315`
 
 ## stac-bild
-- 742 collections
+- 750 collections
 - `orto-h-2010` Ortofoto H (2010): 0 items in area · no items here
 - `orto-grano-2024` Ortofoto Granö (2024): 0 items in area · no items here
 - `orto-arvidsjaur-2024` Ortofoto Arvidsjaur (2024): 0 items in area · no items here
@@ -175,7 +190,6 @@ Area (WGS84 lon/lat): [13.685, 56.935, 13.75, 56.975]
 - `orto-b2-2020` Ortofoto B2 (2020): 0 items in area · no items here
 - `orto-k2-2020` Ortofoto K2 (2020): 0 items in area · no items here
 - `orto-d-2007` Ortofoto D (2007): 0 items in area · no items here
-- `orto-r2-2025` Ortofoto R2 (2025): 0 items in area · no items here
 - `orto-q2-2020` Ortofoto Q2 (2020): 0 items in area · no items here
 - `orto-a2-2020` Ortofoto A2 (2020): 0 items in area · no items here
 - `orto-arjeplog-2019` Ortofoto Arjeplog (2019): 0 items in area · no items here
@@ -747,13 +761,22 @@ Area (WGS84 lon/lat): [13.685, 56.935, 13.75, 56.975]
 - `orto-n-2008` Ortofoto N (2008): 0 items in area · no items here
 - `orto-filipstad-2026` Ortofoto filipstad (2026): 0 items in area · no items here
 - `orto-arvika-2026` Ortofoto arvika (2026): 0 items in area · no items here
+- `orto-hagfors-2026` Ortofoto hagfors (2026): 0 items in area · no items here
+- `orto-p4-2026` Ortofoto P4 (2026): 0 items in area · no items here
+- `orto-l4-2026` Ortofoto L4 (2026): 0 items in area · no items here
+- `orto-forshaga-2026` Ortofoto forshaga (2026): 0 items in area · no items here
 - `orto-sigtuna-2007` Ortofoto Sigtuna (2007): 0 items in area · no items here
+- `orto-eda-2026` Ortofoto eda (2026): 0 items in area · no items here
 - `orto-k-2008` Ortofoto K (2008): 0 items in area · no items here
 - `orto-e4-2008` Ortofoto E4 (2008): 0 items in area · no items here
+- `orto-r2-2025` Ortofoto R2 (2025): 0 items in area · no items here
 - `orto-e-2008` Ortofoto E (2008): 0 items in area · no items here
+- `orto-hallefors-2026` Ortofoto hallefors (2026): 0 items in area · no items here
+- `orto-sunne-2026` Ortofoto sunne (2026): 0 items in area · no items here
 - `orto-historiska-1960-1969` Ortofoto historiska RT90 (1960-1969): 3 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o05d3e_c64`
 - `orto-hedemora-2007` Ortofoto Hedemora (2007): 0 items in area · no items here
 - `orto-strangnas-2007` Ortofoto Strängnäs (2007): 0 items in area · no items here
+- `orto-n4-2026` Ortofoto N4 (2026): 0 items in area · no items here
 - `orto-stenungsund-2007` Ortofoto Stenungsund (2007): 0 items in area · no items here
 - `orto-fagersta-2007` Ortofoto Fagersta (2007): 0 items in area · no items here
 - `orto-almhult-2007` Ortofoto Älmhult (2007): 0 items in area · no items here
@@ -780,14 +803,14 @@ Area (WGS84 lon/lat): [13.685, 56.935, 13.75, 56.975]
 
 ## Summary
 - NO  stac-hojd/dsm-cog (Ythöjdmodell) HTTP 403
-- NO  stac-hojd/dsm-skoglig-copc (Laserdata Skog) HTTP 403
+- OK  stac-hojd/dsm-skoglig-copc (Laserdata Skog)
 - OK  stac-hojd/dtm-cog (Markhöjdmodell)
-- NO  stac-vektor/belagenhetsadresser (Belägenhetsadresser) HTTP 403
-- NO  stac-vektor/byggnader (Byggnader) HTTP 403
-- OK  stac-vektor/ortnamn (Ortnamn)
-- NO  stac-vektor/fastighetsindelning (Fastighetsindelning) HTTP 403
 - OK  stac-vektor/marktacke (Marktäcke)
+- OK  stac-vektor/ortnamn (Ortnamn)
+- NO  stac-vektor/byggnader (Byggnader) HTTP 403
 - NO  stac-vektor/kommun-lan-rike (Kommun, län och rike) HTTP 403
+- NO  stac-vektor/belagenhetsadresser (Belägenhetsadresser) HTTP 403
+- NO  stac-vektor/fastighetsindelning (Fastighetsindelning) HTTP 403
 - NO  stac-bild/orto-e2-2019 (Ortofoto E2 (2019)) HTTP 403
 - NO  stac-bild/orto-e2-2023 (Ortofoto E2 (2023)) HTTP 403
 - NO  stac-bild/orto-e2-2021 (Ortofoto E2 (2021)) HTTP 403
