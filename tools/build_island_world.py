@@ -5,6 +5,7 @@ Inputs (assets/lm/island/, from .github/workflows/lantmateriet.yml):
   marktacke.geojson        Lantmäteriet land cover
   ortnamn.geojson          Lantmäteriet place names
   osm.json                 OpenStreetMap roads, tracks, bridges, ferry route, shops
+  byggnader.json           Lantmäteriet building outlines and jetties (tools/import_topografi.py)
 Plus the detailed Bollstad map (assets/lm/traced/*.json and the current Bollstad gameplay objects).
 
 Run:  python3 tools/build_island_world.py && python3 tools/build.py
@@ -17,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from sweref import to3006  # noqa: E402
-from warp import warp  # noqa: E402  hand-traced data -> true map positions (see tools/warp.py)
+from warp import warp, shift  # noqa: E402  hand-traced data -> true map positions (see tools/warp.py)
 def W2(x, z):
     a, b = warp(x, z)
     return round(a, 2), round(b, 2)
@@ -688,6 +689,7 @@ for b in json.load(open(ROOT / "assets" / "lm" / "traced" / "hjartstorp.json"))[
     if b.get("red"):
         nb["wall"] = [0.55, 0.13, 0.10] if typ == "house" else [0.52, 0.14, 0.10]
         nb["roof"] = [0.21, 0.21, 0.23] if typ == "house" else nb["roof"]
+        nb["_fam"] = True   # the family's houses and the buildings around them keep their look (constitution rule 3)
     # drop every older building standing inside this one's footprint
     _c, _s = math.cos(b["ang"]), math.sin(b["ang"])
     for o in [o for o in bld if o.get("type") != "shop" and not o.get("_hj")]:
@@ -699,6 +701,61 @@ for b in json.load(open(ROOT / "assets" / "lm" / "traced" / "hjartstorp.json"))[
 for o in bld:
     o.pop("_hj", None)
 
+# ---------------- Lantmäteriet's building outlines (assets/lm/island/byggnader.json) ----------------
+# Every building on the island in its real place, size and shape. An L- or T-shaped house becomes a main body
+# with wings. A building that the tracing above already had keeps its colours; the family's red buildings keep
+# their colours and stay one simple body.
+_REAL = I / "byggnader.json"
+if _REAL.exists():
+    from shapely.geometry import Polygon as _Poly
+    from footprint import decompose
+    _old_bld, bld = bld, []
+    _real_rng = random.Random(1815)
+    _KIND_TYPE = {"h": "house", "s": "house", "e": "barn", "v": "barn", "i": "barn"}
+    _n_real = 0
+    for rb in json.load(open(_REAL))["buildings"]:
+        _mr = _Poly(rb["ring"]).minimum_rotated_rectangle
+        cx, cz = _mr.centroid.x, _mr.centroid.y
+        if math.dist((cx, cz), (555.0, -6171.3)) < 35 or math.dist((cx, cz), (3449.6, -470.6)) < 18:
+            continue   # the church and the shop are modelled separately
+        _ci, _cj = int(round((cx - OX) / CELL)), int(round((cz - OZ) / CELL))
+        if not (0 <= _cj < GH and 0 <= _ci < GW) or H[_cj, _ci] < -0.3:
+            continue   # out in the water on our 8 m height grid (boathouses right on the shoreline)
+        parts = decompose(rb["ring"])
+        big = max(max(q["w"], q["d"]) for q in parts)
+        typ = _KIND_TYPE.get(rb["k"]) or ("barn" if big >= 10 else "shed")
+        cls = "house" if typ == "house" else "out"
+        same = None
+        for o in _old_bld:
+            dd = math.dist(o["p"], (cx, cz))
+            if dd < (7 if ("house" if o["type"] == "house" else "out") == cls else 3.5) and (same is None or dd < same[0]):
+                same = (dd, o)
+        same = same[1] if same else None
+        if same and same.get("_fam"):
+            typ = same["type"] if same["type"] != "shop" else typ
+            c = list(_mr.exterior.coords)
+            e1, e2 = math.dist(c[0], c[1]), math.dist(c[1], c[2])
+            parts = [{"p": [round(cx, 2), round(cz, 2)], "w": round(e1, 2), "d": round(e2, 2),
+                      "r": math.atan2(c[1][1] - c[0][1], c[1][0] - c[0][0])}]
+            big = max(e1, e2)
+        if typ == "house":
+            h = 3.4 if big > 13 else 3.0
+            wall = same["wall"] if same and same["type"] == "house" else _real_rng.choice(WALL_HOUSE)
+        else:
+            h = 4.2 if typ == "barn" else 2.4
+            wall = same["wall"] if same and same["type"] != "house" else _real_rng.choice(WALL_OUT)
+        roof = same["roof"] if same else _real_rng.choice(ROOFS)
+        for q in parts:
+            nb = {"p": q["p"], "w": max(2.0, q["w"]), "d": max(2.0, q["d"]), "r": round(q["r"], 3),
+                  "roof": roof, "wall": wall, "h": h, "type": typ}
+            if same and same.get("_fam"):
+                nb["_fam"] = True
+            if same and len(parts) == 1:
+                nb["_ref"] = same   # keep the side the house faces (front door, the start house's terrace)
+            bld.append(nb)
+        _n_real += 1
+    print(f"Lantmäteriet buildings: {_n_real} buildings as {len(bld)} bodies (replacing {len(_old_bld)} traced)")
+
 # the shop: across the Tannåker bridge, next to Båtbaren
 d, ang, qx, qz = nearest_road_dir(batbaren[0] + 18, batbaren[1] - 14)
 sx, sz = batbaren[0] + 18, batbaren[1] - 14
@@ -708,10 +765,16 @@ shop = {"p": [round(sx, 1), round(sz, 1)], "w": 14.0, "d": 9.0, "r": round(ang, 
         "wall": [0.55, 0.13, 0.10], "h": 3.6, "type": "shop"}
 bld.append(shop)
 # roofs are drawn with the ridge along the "w" side: make w the long side so ridges run lengthwise
+def _long_r(o):
+    return o["r"] + math.pi / 2 if o["d"] > o["w"] else o["r"]
 for o in bld:
+    o.pop("_fam", None)
+    ref = o.pop("_ref", None)
     if o["d"] > o["w"]:
         o["w"], o["d"] = o["d"], o["w"]
         o["r"] = round(math.atan2(math.sin(o["r"] + math.pi / 2), math.cos(o["r"] + math.pi / 2)), 3)
+    if ref is not None and math.cos(o["r"] - _long_r(ref)) < 0:
+        o["r"] = round(math.atan2(math.sin(o["r"] + math.pi), math.cos(o["r"] + math.pi)), 3)
 # small hand-traced driveways ("t" roads) must not run through a building: cut them there
 def _in_any_bld(x, z, pad):
     for o in bld:
@@ -750,6 +813,8 @@ houses = [b for b in bld if b["type"] in ("house", "shop")]
 # Urban hangs around house 2 (the start house) and house 10, biking between them along the road.
 # The long barn next to house 10 has a door at its northern end with a tractor inside; Urban has the keys.
 HOUSE2, HOUSE10 = W2(6.6, -1.2), W2(265.2, 212.7)
+# the centre of the real building there (the terrace and the family's spots are built around it)
+HOUSE2, HOUSE10 = (tuple(min((b for b in bld if b["type"] == "house"), key=lambda b: math.dist(b["p"], q))["p"]) for q in (HOUSE2, HOUSE10))
 def _road_graph():
     nodes, adj = [], {}
     def nid(x, z):
@@ -891,13 +956,28 @@ LOWER, UPPER = list(HOUSE2), list(HOUSE10)
 _spots = {}
 _spots["lowerYard"] = URBAN["path"][0]
 _spots["upperYard"] = URBAN["path"][-1]
-_spots["sword"] = _open_spot(UPPER[0], UPPER[1], 16, 40)
-_spots["toyTractor"] = _open_spot(UPPER[0], UPPER[1], 16, 40, [_spots["sword"]])
-_spots["range"] = _open_spot(UPPER[0], UPPER[1], 25, 55, [_spots["sword"], _spots["toyTractor"]])
+# The spots keep their place next to the house (tools/bollstad_objects.json "spots"), moved along with the house
+# now that it stands where Lantmäteriet has it. A spot that has ended up in a building or on a road is chosen anew.
+_OLD_SPOTS = json.load(open(ROOT / "tools" / "bollstad_objects.json")).get("spots", {})
+def _kept(q, need_land=1.0):
+    if not q:
+        return None
+    dx, dz = shift(*q)
+    x0, z0 = q[0] + dx, q[1] + dz
+    for r in range(0, 13):   # the nearest free place, at most 12 m from where it was
+        for k in range(max(1, r * 6)):
+            a = k / max(1, r * 6) * 6.2832
+            x, z = x0 + math.cos(a) * r, z0 + math.sin(a) * r
+            if _hgrid(x, z) >= need_land and not _in_bld(x, z, 4) and _road_d(x, z) >= 6:
+                return [round(x, 1), round(z, 1)]
+    return None
+_spots["sword"] = _kept(_OLD_SPOTS.get("sword")) or _open_spot(UPPER[0], UPPER[1], 16, 40)
+_spots["toyTractor"] = _kept(_OLD_SPOTS.get("toyTractor")) or _open_spot(UPPER[0], UPPER[1], 16, 40, [_spots["sword"]])
+_spots["range"] = _kept(_OLD_SPOTS.get("range")) or _open_spot(UPPER[0], UPPER[1], 25, 55, [_spots["sword"], _spots["toyTractor"]])
 # the range's targets: a few metres further from the house
 _ra = math.atan2(_spots["range"][1] - UPPER[1], _spots["range"][0] - UPPER[0])
 _spots["targets"] = [round(_spots["range"][0] + math.cos(_ra) * 12, 1), round(_spots["range"][1] + math.sin(_ra) * 12, 1)]
-_spots["woods"] = [_open_spot(UPPER[0], UPPER[1], 60, 140, [], 1.5) for _ in range(5)]
+_spots["woods"] = [_kept(q, 1.5) or _open_spot(UPPER[0], UPPER[1], 60, 140, [], 1.5) for q in (_OLD_SPOTS.get("woods") or [None] * 5)]
 # fishing: dry shore just south of the boat's pole
 _best = None
 for _x in range(-40, 10):
@@ -1071,11 +1151,16 @@ BIOME_B64 = base64.b64encode(buf.getvalue()).decode()
 # ---------------- gameplay objects ----------------
 OLD = (ROOT / "src" / "world.js").read_text(encoding="utf-8")
 old = json.JSONDecoder().raw_decode(OLD[OLD.index("{"):])[0] if '"stream"' not in OLD[:2000] else json.load(open(ROOT / "tools" / "bollstad_objects.json"))
-json.dump({k: old[k] for k in ("props", "npcs", "buoys", "apples", "sanctuaries", "jetty")}, open(ROOT / "tools" / "bollstad_objects.json", "w"))
+json.dump({k: old[k] for k in ("props", "npcs", "buoys", "apples", "sanctuaries", "jetty", "spots") if k in old}, open(ROOT / "tools" / "bollstad_objects.json", "w"))
 props = [p for p in old["props"] if in_core(p["x"], p["z"])]
+# props and villagers were placed next to the traced buildings: move them along with the buildings
+props = [dict(p, x=round(p["x"] + shift(p["x"], p["z"])[0], 1), z=round(p["z"] + shift(p["x"], p["z"])[1], 1)) for p in props]
 # the owner: around houses 2 and 10 (Gärdstorp) there should be no other cars than the family's own three
 props = [p for p in props if not (p["t"] == "car" and min(math.dist((p["x"], p["z"]), W2(6.6, -1.2)), math.dist((p["x"], p["z"]), W2(265.2, 212.7))) < 250)]
 npcs = [n for n in old["npcs"] if in_core(n["x"], n["z"])]
+for n in npcs:
+    _dx, _dz = shift(n["homeX"], n["homeZ"])
+    n.update(x=round(n["x"] + _dx, 1), z=round(n["z"] + _dz, 1), homeX=round(n["homeX"] + _dx, 1), homeZ=round(n["homeZ"] + _dz, 1))
 buoys = [b for b in old["buoys"] if in_core(*b)]
 apples = [a for a in old["apples"] if in_core(a[0], a[1])][:12]
 
@@ -1177,6 +1262,35 @@ far = {"ox": OX, "oz": OZ, "cell": FC, "gw": fgw, "gh": fgh, "hole": 360,
 # ---------------- write ----------------
 fdx, fdz = ferry_b[0] - ferry_a[0], ferry_b[1] - ferry_a[1]
 fl = math.hypot(fdx, fdz)
+# ---------------- jetties and piers (Lantmäteriet hydroanläggning, assets/lm/island/byggnader.json) ----------------
+# Each one is laid out from where the shore drops below the deck into the lake. The one off the start house,
+# where the rowboat is moored, is marked main.
+JETTIES = []
+if _REAL.exists():
+    for jt in json.load(open(_REAL)).get("jetties", []):
+        L = jt["line"]
+        if h_at(*L[0]) < h_at(*L[-1]):
+            L = L[::-1]                        # from the shore end out into the lake
+        (ax, az), (bx_, bz_) = L[0], L[-1]
+        ln = math.dist(L[0], L[-1])
+        if ln < 3:
+            continue
+        ux, uz = (bx_ - ax) / ln, (bz_ - az) / ln
+        t0 = next((t * 0.5 for t in range(int(ln * 2) + 1) if h_at(ax + ux * t * 0.5, az + uz * t * 0.5) < 0.3), None)
+        if t0 is None or ln - t0 < 2.5:
+            continue                           # on dry land in our terrain
+        if t0 == 0:
+            # our terrain has the shore a little further in than the map: reach back to the bank (at most 15 m)
+            t0 = -next((k * 0.5 for k in range(1, 31) if h_at(ax - ux * k * 0.5, az - uz * k * 0.5) >= 0.3), 15.0)
+        t0 -= 1.2                              # rest the inner end on the bank
+        JETTIES.append({"p": [round(ax + ux * t0, 2), round(az + uz * t0, 2)], "r": round(math.atan2(uz, ux), 3),
+                        "len": round(ln - t0, 1), "w": 2.4 if jt["t"] == "pir" else 1.8, "t": jt["t"]})
+    if JETTIES:
+        _mj = min(JETTIES, key=lambda j: math.dist(j["p"], (-55, 25)))
+        if math.dist(_mj["p"], (-55, 25)) < 30:
+            _mj["main"] = 1
+    print(f"jetties: {len(JETTIES)} ({sum(1 for j in JETTIES if math.hypot(*j['p']) < 400)} near the start house)")
+
 data = {
     "S": 0.3, "W": WM, "H": HM, "ox": OX, "oz": OZ, "cell": CELL, "gw": GW, "gh": GH,
     "real": True, "stream": {"chunk": 128, "sub": 4}, "hfmt": "u8", "hmin": HMIN, "hstep": HSTEP,
@@ -1184,6 +1298,7 @@ data = {
     "hgt": base64.b64encode(qi.tobytes()).decode(),
     "roads": roads, "trails": trails, "bld": bld, "trees": [], "apples": apples,
     "jetty": old.get("jetty", {"p": [-72.0, 29.0], "r": 3.14}),
+    "jetties": JETTIES,
     "bridge": {"x": -90000, "z": -90000, "dirX": 0, "dirZ": -1, "len": 60, "blockDist": 40},
     "realBridges": bridges,
     "lakeRocks": LAKE_ROCKS,
@@ -1201,7 +1316,7 @@ data = {
     "sanctuaries": sanct, "foliage": {}, "props": props, "npcs": npcs, "barriers": [], "buoys": buoys, "borderWalls": [],
     "wolves": wolves, "names": names, "far": far, "tractor": tractor,
     "places": {"church": [round(church[0], 1), round(church[1], 1)], "shop": [round(sx, 1), round(sz, 1)], "bakarebo": [round(bakarebo[0], 1), round(bakarebo[1], 1)]},
-    "credits": "Elevation, land cover and place names (c) Lantmäteriet. Roads (c) OpenStreetMap contributors.",
+    "credits": "Elevation, land cover, place names, buildings and jetties (c) Lantmäteriet. Roads (c) OpenStreetMap contributors.",
 }
 js = ("const WORLD=" + json.dumps(data, separators=(",", ":"), ensure_ascii=False, default=lambda o: o.item())
       + ';\nconst BIOME_IMG="data:image/png;base64,' + BIOME_B64 + '";\nconst MAP_IMG="data:image/jpeg;base64,' + MAP_B64 + '";\n')

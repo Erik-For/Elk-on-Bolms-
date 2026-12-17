@@ -861,12 +861,12 @@ const MODELS = (() => {
     const g = new Geo();
     const logColliders = [];
 
-    // --- Walkable Wooden Jetty (brygga) ---
-    const jx = (WORLD.jetty && WORLD.jetty.p) ? WORLD.jetty.p[0] : -72;
-    const jz = (WORLD.jetty && WORLD.jetty.p) ? WORLD.jetty.p[1] : 29;
+    // --- Walkable wooden jetties and piers (bryggor), where Lantmäteriet's map has them ---
+    // Each is laid out in its own frame: local +x runs from the shore end out into the lake, z across.
     const deckY = 0.52;
-    const jettyW = 2.6;
-    const len = 14.5;
+    const jettyDecks = [];
+    const JETTIES = (WORLD.jetties && WORLD.jetties.length) ? WORLD.jetties
+      : [{ p: [((WORLD.jetty && WORLD.jetty.p) ? WORLD.jetty.p[0] : -72) + 0.9, (WORLD.jetty && WORLD.jetty.p) ? WORLD.jetty.p[1] : 29], r: PI, len: 15.2, w: 2.6, main: 1 }];
 
     const plankCols = [
       [0.54, 0.42, 0.31],
@@ -879,50 +879,58 @@ const MODELS = (() => {
     const bollardTop = [0.44, 0.35, 0.26];
     const cleatCol = [0.20, 0.22, 0.24];
 
-    // Longitudinal timber stringers beneath planks (from jx + 0.9 to jx - 14.3)
-    const spanX = 15.2;
-    const midX = jx + 0.9 - spanX / 2;
-    for (const sz of [-0.95, 0, 0.95]) {
-      g.box(M4.T(midX, deckY - 0.18, jz + sz), spanX, 0.16, 0.16, stringerCol);
-    }
+    let mainJ = null;
+    for (const J of JETTIES) {
+      const jc = Math.cos(J.r), js = Math.sin(J.r);
+      const F = M4.ch(M4.T(J.p[0], 0, J.p[1]), M4.RY(-J.r));
+      const L = J.len, jettyW = J.w;
+      if (J.main && !mainJ) mainJ = { J, F, jc, js };
 
-    // Individual weathered timber planks along -X (top surface at y = deckY = 0.52)
-    const nPlanks = 28;
-    const pStep = spanX / nPlanks;
-    for (let k = 0; k < nPlanks; k++) {
-      const px = jx + 0.9 - (k + 0.5) * pStep;
-      const col = plankCols[(k * 3 + Math.floor(srnd() * 2)) % plankCols.length];
-      g.box(M4.T(px, deckY - 0.05, jz), pStep - 0.045, 0.10, jettyW, col);
-    }
-
-    // Subtle shore access ramp plank connecting eastern end onto bank
-    const bankY = hAt(jx + 1.5, jz);
-    const rampMidY = (deckY + bankY) * 0.5 - 0.04;
-    const rampTilt = Math.atan2(deckY - bankY, 1.3);
-    g.box(M4.ch(M4.T(jx + 1.35, rampMidY, jz), M4.RZ(rampTilt)), 1.35, 0.10, jettyW - 0.15, plankCols[0]);
-
-    // Sturdy wooden pilings & mooring bollards + iron cleats
-    for (let k = 0; k < 6; k++) {
-      const px = jx - 0.5 - k * 2.75;
-      for (const sd of [-1, 1]) {
-        const pz = jz + sd * (jettyW / 2 - 0.06);
-        g.cyl(M4.T(px, -2.2, pz), 0.14, 0.13, 2.95, 7, pilingCol, true);
-        if (k === 2 || k === 5) {
-          // Raised mooring bollard post
-          g.cyl(M4.T(px, 0.52, pz), 0.13, 0.12, 0.36, 7, bollardTop, true);
-          // Iron cleat next to bollard
-          g.box(M4.T(px + 0.35, deckY + 0.04, jz + sd * (jettyW / 2 - 0.16)), 0.32, 0.06, 0.08, cleatCol);
-          g.box(M4.T(px + 0.35, deckY + 0.08, jz + sd * (jettyW / 2 - 0.16)), 0.42, 0.04, 0.09, cleatCol);
-        }
+      // Longitudinal timber stringers beneath the planks
+      for (const sz of [-0.37, 0, 0.37]) {
+        g.box(M4.mul(F, M4.T(L / 2, deckY - 0.18, sz * jettyW)), L, 0.16, 0.16, stringerCol);
       }
-      // Crossbeam tie between pilings
-      g.box(M4.T(px, deckY - 0.32, jz), 0.16, 0.16, jettyW + 0.15, pilingCol);
+      // Individual weathered timber planks (top surface at y = deckY)
+      const nPlanks = Math.max(4, Math.round(L / 0.54));
+      const pStep = L / nPlanks;
+      for (let k = 0; k < nPlanks; k++) {
+        const col = plankCols[(k * 3 + Math.floor(srnd() * 2)) % plankCols.length];
+        g.box(M4.mul(F, M4.T((k + 0.5) * pStep, deckY - 0.05, 0)), pStep - 0.045, 0.10, jettyW, col);
+      }
+      // Short access ramp plank from the bank up onto the shore end
+      const bankY = hAt(J.p[0] - jc * 0.8, J.p[1] - js * 0.8);
+      if (bankY > -0.4 && bankY < deckY + 0.9) {
+        const rampMidY = (deckY + bankY) * 0.5 - 0.04;
+        const rampTilt = Math.atan2(deckY - bankY, 1.3);
+        g.box(M4.ch(F, M4.T(-0.55, rampMidY, 0), M4.RZ(-rampTilt)), 1.35, 0.10, jettyW - 0.15, plankCols[0]);
+      }
+      // Sturdy wooden pilings, mooring bollards and iron cleats
+      const nPile = Math.max(2, Math.floor((L - 0.6) / 2.75) + 1);
+      for (let k = 0; k < nPile; k++) {
+        const px = Math.min(L - 0.3, 0.6 + k * 2.75);
+        for (const sd of [-1, 1]) {
+          const pz = sd * (jettyW / 2 - 0.06);
+          g.cyl(M4.mul(F, M4.T(px, -2.2, pz)), 0.14, 0.13, 2.95, 7, pilingCol, true);
+          if (k % 3 === 2 || k === nPile - 1) {
+            g.cyl(M4.mul(F, M4.T(px, 0.52, pz)), 0.13, 0.12, 0.36, 7, bollardTop, true);
+            g.box(M4.mul(F, M4.T(px - 0.35, deckY + 0.04, sd * (jettyW / 2 - 0.16))), 0.32, 0.06, 0.08, cleatCol);
+            g.box(M4.mul(F, M4.T(px - 0.35, deckY + 0.08, sd * (jettyW / 2 - 0.16))), 0.42, 0.04, 0.09, cleatCol);
+          }
+        }
+        // Crossbeam tie between pilings
+        g.box(M4.mul(F, M4.T(px, deckY - 0.32, 0)), 0.16, 0.16, jettyW + 0.15, pilingCol);
+      }
+      jettyDecks.push({ startX: J.p[0], startZ: J.p[1], dirX: jc, dirZ: js, len: L, halfW: jettyW / 2,
+        yStart: deckY, yEnd: deckY, surface: 'wood' });
     }
 
     // --- White-and-Blue Wooden Swedish Rowboat (eka) moored alongside jetty ---
-    const bx = jx - 11.4;
-    const bz = jz + 2.65;
-    const BM = M4.ch(M4.T(bx, 0.08, bz), M4.RY(0.32));
+    // moored alongside the main jetty, off the start house, about 12 m out
+    const mj = mainJ || { J: JETTIES[0], F: M4.ch(M4.T(JETTIES[0].p[0], 0, JETTIES[0].p[1]), M4.RY(-JETTIES[0].r)), jc: Math.cos(JETTIES[0].r), js: Math.sin(JETTIES[0].r) };
+    const bOut = Math.min(12.3, mj.J.len - 2.0), bSide = mj.J.w / 2 + 1.35;
+    const bx = mj.J.p[0] + mj.jc * bOut - mj.js * bSide;
+    const bz = mj.J.p[1] + mj.js * bOut + mj.jc * bSide;
+    const BM = M4.ch(mj.F, M4.T(bOut, 0.08, bSide), M4.RY(0.32));
     const hullW = [0.94, 0.94, 0.91];
     const hullBlue = [0.14, 0.38, 0.70];
     const boatWood = [0.64, 0.48, 0.32];
@@ -949,7 +957,7 @@ const MODELS = (() => {
       g.box(M4.mul(BM, M4.T(ox, 0.42, -1.15)), 0.14, 0.03, 0.55, [0.78, 0.64, 0.44]);
     }
     // Mooring rope from bow toward jetty bollard
-    g.cyl(M4.ch(M4.T(bx + 0.5, 0.50, bz - 1.35), M4.RX(1.22), M4.RZ(0.35)), 0.02, 0.02, 1.55, 5, [0.72, 0.66, 0.54], false);
+    g.cyl(M4.ch(mj.F, M4.T(bOut - 0.5, 0.50, bSide - 1.35), M4.RX(1.22), M4.RZ(-0.35)), 0.02, 0.02, 1.55, 5, [0.72, 0.66, 0.54], false);
 
     logColliders.push({ x: bx, z: bz, r: 2.2 });
 
@@ -986,21 +994,7 @@ const MODELS = (() => {
       logColliders.push({ x: lx, z: lz, r: 3.0 });
     }
 
-    const jettyBox = {
-      x: jx,
-      z: jz,
-      len,
-      halfW: 1.5,
-      dirX: -1,
-      dirZ: 0,
-      x0: jx - len,
-      x1: jx + 1.0,
-      z0: jz - 1.5,
-      z1: jz + 1.5,
-      deckY
-    };
-
-    return { geo: g, jettyBox, logColliders };
+    return { geo: g, jettyDecks, logColliders };
   }
 
   // =========================================================================
@@ -2046,7 +2040,7 @@ const MODELS = (() => {
 
     const lmRes = buildStaticLandmarks(WORLD, hAt);
     const staticLandmarksMesh = ENG.mesh(lmRes.geo);
-    const jettyBox = lmRes.jettyBox;
+    const jettyDecks = lmRes.jettyDecks;
     const logColliders = lmRes.logColliders;
 
     const elk = buildElk(ENG);
@@ -2069,7 +2063,7 @@ const MODELS = (() => {
       buildingColliders,
       roadsMesh,
       staticLandmarksMesh,
-      jettyBox,
+      jettyDecks,
       logColliders,
       horizonMesh,
       elk,

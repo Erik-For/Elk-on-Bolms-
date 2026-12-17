@@ -269,7 +269,17 @@
     return { update, draw, st, F };
   })() : null;
   window.__ferryRun = FERRYRUN;
-  const jettyBox = models.jettyBox || { x0: -86.5, x1: -71.0, z0: 27.5, z1: 30.5, deckY: 0.52 };
+  // the jetties and piers (bryggor): walkable wooden decks
+  const JETTY_DECKS = models.jettyDecks || [];
+  for (const d of JETTY_DECKS) WALK_DECKS.push(d);
+  function onJetty(x, z) {
+    for (let i = 0; i < JETTY_DECKS.length; i++) {
+      const d = JETTY_DECKS[i], rx = x - d.startX, rz = z - d.startZ;
+      const t = rx * d.dirX + rz * d.dirZ;
+      if (t >= -0.3 && t <= d.len && Math.abs(-rx * d.dirZ + rz * d.dirX) <= d.halfW) return true;
+    }
+    return false;
+  }
   const logColliders = models.logColliders || [];
 
   // Granite rocks breaking the surface off Bollstad: drawn as low weathered domes, and the elk can climb onto them
@@ -622,9 +632,6 @@
       const wd = FARMX.deckAt(x, z, curY);
       if (wd) return { y: wd.y, surf: wd.surf };
     }
-    if (x >= jettyBox.x0 && x <= jettyBox.x1 && z >= jettyBox.z0 && z <= jettyBox.z1 && curY >= jettyBox.deckY - 0.65) {
-      return { y: jettyBox.deckY, surf: 'wood' };
-    }
     let best = null;
     for (let i = 0; i < WALK_DECKS.length; i++) {
       const d = WALK_DECKS[i];
@@ -765,7 +772,7 @@
     }
   }
   function surfaceAt(x, z) {
-    if (x >= jettyBox.x0 && x <= jettyBox.x1 && z >= jettyBox.z0 && z <= jettyBox.z1) return 'wood';
+    if (onJetty(x, z)) return 'wood';
     const h = hAt(x, z);
     if (h < 0.08) return 'water';
     const near = pathHash.get(Math.floor(x / PATHCELL) + ',' + Math.floor(z / PATHCELL)) || [];
