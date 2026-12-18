@@ -10,6 +10,8 @@ A standalone 3D WebGL2 browser game: you are an elk roaming Bollstad Hjärtstorp
   - **Left Click / `F`**: Antler ram (smash mailboxes, fences, signs, Volvos, or fend off wolves)
   - **Right Click / `Q`**: Elk bellow (spooks villagers into calling 112 & alerts nearby wolves)
   - **`M` / `Tab`**: Enlarge radar minimap
+  - **`T` / `Enter`** *(multiplayer only)*: Open text chat (`Esc` closes)
+  - **`V`** *(multiplayer only)*: Join / mute experimental proximity voice chat
 - **Phone / Touch**: Drag on the left half to run (push far to gallop), drag on the right half to look, and use the Jump, Ram, Call, and Zoom buttons. Tap the minimap to enlarge it.
 
 ## How it's built
@@ -22,7 +24,7 @@ A standalone 3D WebGL2 browser game: you are an elk roaming Bollstad Hjärtstorp
   - `src/wolves.js` — Independent roaming Småland grey wolf (`Varg`) wildlife threat (scared off by car alarms & antler rams)
   - `src/game.js` & `src/shell.html` — Pointer Lock + mobile touch controls, spring-arm camera collision, walkable jetty/bridge/ferry decks, 360° Lake Bolmen escape-prevention currents, HUD & GTA radar minimap
 - The playable world covers the **entire Bolmsö Island (900 × 1440 m)** completely surrounded by Lake Bolmen, preserving Bollstad Hjärtstorp 2 in the NW alongside northern Bolmsöbron, eastern Kyrkby, and southern Lanthandel & ferry terminal, with 25 apples and winding forest trails (`skogsstigar`).
-- `src/net.js` & `server/` add multiplayer: other players' elks with their names above them, through a small WebSocket relay hosted on Forsum Cloud (see `server/README.md`).
+- `src/net.js`, `src/voice.js` & `server/` add multiplayer: other players' elks with their names above them, multiplayer-only text chat, and experimental WebRTC proximity voice chat through a small WebSocket relay hosted on Forsum Cloud (see `server/README.md`).
 - `src/scores.js` & `supabase.sql` power the run timer, partial run ("Stop & save"), and shared Supabase high score board (falling back to on-device storage).
 - `src/world.js` holds the generated full-island world data, biome splat map, and stylized minimap (`tools/build_island.py`).
 - `index.html` is a cache-busting loader that always fetches the latest `game.html`. To rebuild `game.html`, run `python3 tools/build.py`.

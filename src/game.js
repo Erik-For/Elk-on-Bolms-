@@ -947,6 +947,7 @@
   // ---------- Initialize Police & Wolves ----------
   function showEndScreen(kind, title, sub) {
     ended = true;
+    if (chatOpen) closeChat(false);
     if (document.pointerLockElement === cv && document.exitPointerLock) {
       document.exitPointerLock();
     }
@@ -970,6 +971,7 @@
     if (ended || !got) return;
     ended = true;
     paused = false;
+    if (chatOpen) closeChat(false);
     if (document.pointerLockElement === cv && document.exitPointerLock) {
       document.exitPointerLock();
     }
@@ -1025,6 +1027,7 @@
   function resetGame(lockNow = true) {
     ended = false;
     paused = false;
+    if (chatOpen) closeChat(false);
     got = 0;
     runT = 0;
     lastSec = -1;
@@ -1120,9 +1123,16 @@
 
   // ---------- Pointer Lock & Input Handling ----------
   const K = {};
+  let chatOpen = false, chatHadLock = false, voicePrompting = false;
   function clearKeys() { for (const k in K) K[k] = 0; }
 
   addEventListener('keydown', e => {
+    if (chatOpen) {
+      if (e.code === 'Escape') { e.preventDefault(); closeChat(false); }
+      return;
+    }
+    const tgt = e.target;
+    if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
     if (SBX && SBX.active) { if (e.code === 'Escape') SBX.exit(); return; }
     if (BDX && BDX.active) { if (e.code === 'Escape') BDX.exit(); return; }
     if (RACEX && RACEX.active) {
@@ -1130,6 +1140,11 @@
       if (e.code === 'Escape') RACEX.exit();
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
       return;
+    }
+    if (started && !paused && !ended && NET.online && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const onBtn = tgt && (tgt.tagName === 'BUTTON' || tgt.tagName === 'A');
+      if ((e.code === 'KeyT' || (e.code === 'Enter' && !onBtn))) { e.preventDefault(); openChat(true); return; }
+      if (e.code === 'KeyV' && !onBtn) { e.preventDefault(); toggleVoiceAction(); return; }
     }
     if (e.code === 'KeyJ' && !e.repeat) { applyXmas(!ENG.xmas, true); say(ENG.xmas ? 'God jul! Julläget är på.' : 'Julläget är av.', 1800); }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'AltLeft', 'AltRight'].includes(e.code)) {
@@ -1165,9 +1180,10 @@
     isLocked = (document.pointerLockElement === cv);
     reticle.classList.toggle('on', isLocked);
     if (isLocked) {
+      if (chatOpen) closeChat(false);
       paused = false;
       pauseOv.classList.remove('on');
-    } else if (started && !ended && !isTouch) {
+    } else if (started && !ended && !isTouch && !chatOpen && !voicePrompting) {
       // User pressed Esc (or exited lock): release cursor cleanly & open pause menu
       paused = true;
       clearKeys();
@@ -1191,6 +1207,7 @@
     if (isTouch) return;
     if (!started || ended) return;
     AUDIO.init();
+    if (chatOpen) closeChat(false);
     if (!isLocked) {
       if (!paused && cv.requestPointerLock) {
         try { cv.requestPointerLock(); } catch (err) {}
@@ -1207,18 +1224,21 @@
     e.preventDefault();
   }, { passive: false });
 
-  // Prevent mobile double-tap-to-zoom & Safari pinch-zoom across buttons, canvas & HUD
+  // Prevent mobile double-tap-to-zoom & Safari pinch-zoom across canvas & non-interactive HUD
   let lastTouchEnd = 0;
+  function isInteractiveTarget(t) {
+    if (!t || !t.tagName) return false;
+    if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON' || t.tagName === 'A' || t.tagName === 'SELECT' || t.tagName === 'LABEL') return true;
+    return typeof t.closest === 'function' && !!t.closest('button, input, textarea, a, select, #mp-chat, .mp-controls');
+  }
   document.addEventListener('touchend', e => {
-    const tag = e.target && e.target.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (isInteractiveTarget(e.target)) return;
     const now = Date.now();
     if (now - lastTouchEnd <= 320) e.preventDefault();
     lastTouchEnd = now;
   }, { passive: false });
   document.addEventListener('dblclick', e => {
-    const tag = e.target && e.target.tagName;
-    if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault();
+    if (!isInteractiveTarget(e.target)) e.preventDefault();
   }, { passive: false });
   document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
   document.addEventListener('gesturechange', e => e.preventDefault(), { passive: false });
@@ -1231,6 +1251,7 @@
     if (e.pointerType === 'touch') enableTouchMode();
     if (e.pointerType !== 'touch' && !isTouch) return;
     if (!started || paused || ended) return;
+    if (chatOpen) { closeChat(false); return; }
     AUDIO.init();
     if (touchHint) touchHint.classList.add('hide');
     try { cv.setPointerCapture(e.pointerId); } catch (err) {}
@@ -1890,9 +1911,22 @@
     if (ETAIL !== undefined) SKIN.rot(P, ETAIL, 1, 0, 0, Math.sin(t * 2.3) * 0.15);
   }
 
-  // ---------- Multiplayer: other players' elks (src/net.js) ----------
+  // ---------- Multiplayer: other players' elks, text chat & experimental proximity voice ----------
   const mpRow = document.getElementById('mp-row'), mpName = document.getElementById('mp-name'), mpNote = document.getElementById('mp-note');
   const mpPill = document.getElementById('mp-pill');
+  const mpControls = document.getElementById('mp-controls');
+  const mpChatBtn = document.getElementById('mp-chat-btn');
+  const mpVoiceBtn = document.getElementById('mp-voice-btn');
+  const mpVoiceLeave = document.getElementById('mp-voice-leave');
+  const mpChat = document.getElementById('mp-chat');
+  const mpChatLog = document.getElementById('mp-chat-log');
+  const mpChatForm = document.getElementById('mp-chat-form');
+  const mpChatIn = document.getElementById('mp-chat-in');
+  const mpKeys = document.getElementById('mp-keys');
+  const mpVoicePauseRow = document.getElementById('mp-voice-pause-row');
+  const mpVoicePauseBtn = document.getElementById('mp-voice-pause-btn');
+  let mpChatFadeT = null, mpWelcomeShown = false, mpPillTxt = '';
+
   if (NET.enabled && mpRow) {
     try { mpName.value = localStorage.getItem('elkName') || ''; } catch (e) {}
     mpName.addEventListener('keydown', e => e.stopPropagation());
@@ -1911,6 +1945,249 @@
     if (mpName && mpName.value.trim()) { try { localStorage.setItem('elkName', n); } catch (e) {} }
     NET.start(n || 'Anonym älg');
   }
+
+  function bumpChatFade() {
+    if (!mpChat) return;
+    mpChat.classList.remove('idle');
+    clearTimeout(mpChatFadeT);
+    mpChatFadeT = setTimeout(() => {
+      if (!chatOpen && mpChat) mpChat.classList.add('idle');
+    }, 8000);
+  }
+  function syncMuteButtons(playerId) {
+    if (!mpChatLog) return;
+    const mutedNow = NET.isPlayerMuted(playerId);
+    const btns = mpChatLog.querySelectorAll('button.mp-mute[data-pid="' + playerId + '"]');
+    for (const b of btns) b.textContent = mutedNow ? 'Avtysta' : 'Tysta';
+  }
+  function toggleMutePlayer(playerId, name) {
+    if (!playerId) return;
+    const next = !NET.isPlayerMuted(playerId);
+    NET.mutePlayer(playerId, next);
+    syncMuteButtons(playerId);
+    appendChatMsg(null, next
+      ? ('Du tystade ' + name + ' (chatt och röst).')
+      : ('Du avtystade ' + name + '.'), 'sys');
+  }
+  function appendChatMsg(who, text, kind, senderId) {
+    if (!mpChatLog || !text) return;
+    const row = document.createElement('div');
+    row.className = 'mp-msg' + (kind ? ' ' + kind : '');
+    if (who) {
+      const sp = document.createElement('span');
+      sp.className = 'mp-who';
+      sp.textContent = who + ':';
+      row.appendChild(sp);
+      row.appendChild(document.createTextNode(text));
+      if (senderId && kind !== 'self') {
+        const mb = document.createElement('button');
+        mb.type = 'button';
+        mb.className = 'mp-mute';
+        mb.dataset.pid = String(senderId);
+        mb.textContent = NET.isPlayerMuted(senderId) ? 'Avtysta' : 'Tysta';
+        mb.title = 'Tysta eller avtysta spelarens chatt och röst';
+        mb.addEventListener('pointerdown', e => e.stopPropagation());
+        mb.addEventListener('mousedown', e => e.preventDefault());
+        mb.addEventListener('click', e => { e.stopPropagation(); toggleMutePlayer(senderId, who); });
+        row.appendChild(mb);
+      }
+    } else {
+      row.textContent = text;
+    }
+    mpChatLog.appendChild(row);
+    while (mpChatLog.children.length > 30) mpChatLog.removeChild(mpChatLog.firstChild);
+    mpChatLog.scrollTop = mpChatLog.scrollHeight;
+    bumpChatFade();
+  }
+  function openChat(syncFocus) {
+    if (!NET.online || !started || paused || ended || chatOpen || !mpChat || !mpChatIn) return;
+    chatHadLock = isLocked;
+    chatOpen = true;
+    clearKeys();
+    joy = null; jx = jz = 0; drag = null;
+    if (jb) jb.style.display = 'none';
+    if (document.pointerLockElement === cv && document.exitPointerLock) {
+      try { document.exitPointerLock(); } catch (e) {}
+    }
+    mpChatIn.placeholder = isTouch ? 'Skriv till andra älgar…' : 'Skriv till andra älgar… (Esc stänger)';
+    mpChat.classList.add('open');
+    mpChat.classList.remove('idle');
+    clearTimeout(mpChatFadeT);
+    // Focus synchronously inside the tap/key gesture so mobile Safari opens the virtual keyboard.
+    if (syncFocus) mpChatIn.focus();
+    else setTimeout(() => { if (chatOpen && mpChatIn) mpChatIn.focus(); }, 0);
+  }
+  function closeChat(relock) {
+    if (!chatOpen) return;
+    const shouldRelock = relock && chatHadLock && !isTouch && !paused && !ended;
+    chatOpen = false;
+    chatHadLock = false;
+    if (mpChat) mpChat.classList.remove('open');
+    if (mpChatIn) mpChatIn.blur();
+    bumpChatFade();
+    if (shouldRelock && cv.requestPointerLock) {
+      try {
+        const p = cv.requestPointerLock();
+        if (p && p.catch) p.catch(() => {});
+      } catch (e) {}
+    }
+  }
+  function renderVoiceUi(st) {
+    if (!mpVoiceBtn) return;
+    if (!st.supported) {
+      mpVoiceBtn.textContent = 'Röst (beta): Stöds ej';
+      mpVoiceBtn.classList.remove('on', 'muted', 'speaking');
+      if (mpVoiceLeave) mpVoiceLeave.classList.remove('on');
+      if (mpVoicePauseBtn) mpVoicePauseBtn.textContent = 'Röstchatt stöds ej';
+      return;
+    }
+    if (st.joining) {
+      mpVoiceBtn.textContent = 'Röst (beta): Startar…';
+      mpVoiceBtn.classList.remove('on', 'muted', 'speaking');
+      if (mpVoiceLeave) mpVoiceLeave.classList.remove('on');
+      if (mpVoicePauseBtn) mpVoicePauseBtn.textContent = 'Startar röstchatt…';
+      return;
+    }
+    if (!st.active) {
+      mpVoiceBtn.textContent = 'Röst (beta): Av';
+      mpVoiceBtn.classList.remove('on', 'muted', 'speaking');
+      if (mpVoiceLeave) mpVoiceLeave.classList.remove('on');
+      if (mpVoicePauseBtn) mpVoicePauseBtn.textContent = 'Gå med i röstchatt';
+    } else if (st.muted) {
+      mpVoiceBtn.textContent = 'Röst (beta): Mikrofon av';
+      mpVoiceBtn.classList.remove('on', 'speaking');
+      mpVoiceBtn.classList.add('muted');
+      if (mpVoiceLeave) mpVoiceLeave.classList.add('on');
+      if (mpVoicePauseBtn) mpVoicePauseBtn.textContent = 'Lämna röstchatten';
+    } else {
+      const cnt = st.connectedCount || st.peerCount || 0;
+      mpVoiceBtn.textContent = cnt > 0 ? 'Röst (beta): På (' + cnt + ')' : 'Röst (beta): På';
+      mpVoiceBtn.classList.add('on');
+      mpVoiceBtn.classList.remove('muted');
+      mpVoiceBtn.classList.toggle('speaking', !!st.speaking);
+      if (mpVoiceLeave) mpVoiceLeave.classList.add('on');
+      if (mpVoicePauseBtn) mpVoicePauseBtn.textContent = 'Lämna röstchatten';
+    }
+  }
+  function toggleVoiceAction() {
+    if (!NET.online || typeof VOICE === 'undefined') return;
+    AUDIO.init();
+    if (!VOICE.active) {
+      // Release pointer lock before requesting microphone permission so the browser prompt is clickable.
+      if (!isTouch && document.pointerLockElement === cv && document.exitPointerLock) {
+        voicePrompting = true;
+        try { document.exitPointerLock(); } catch (e) {}
+      }
+      VOICE.join().then(res => {
+        voicePrompting = false;
+        if (!res || !res.ok) {
+          say((res && res.reason) || 'Kunde inte starta röstchatten.', 3200);
+        } else {
+          say(isTouch
+            ? 'Röstchatt (beta) på! Hörs inom 85 m. Hörlurar rekommenderas.'
+            : 'Röstchatt (beta) på! Hörs inom 85 m (tryck V för mikrofon av). Hörlurar rekommenderas.', 3400);
+          appendChatMsg(null, 'Du gick med i röstchatten (beta, hörs inom 85 m, direkt P2P). Hörlurar rekommenderas mot eko.', 'sys');
+        }
+      });
+    } else {
+      VOICE.toggleMute();
+      say(VOICE.muted ? 'Mikrofon av.' : 'Mikrofon på.', 1400);
+    }
+  }
+  function leaveVoiceAction() {
+    if (typeof VOICE !== 'undefined' && (VOICE.active || VOICE.joining)) {
+      VOICE.leave();
+      say('Röstchatten är avstängd.', 1800);
+      appendChatMsg(null, 'Du lämnade röstchatten.', 'sys');
+    }
+  }
+  function syncMpOnlineUi(online) {
+    if (mpControls) mpControls.classList.toggle('on', online);
+    if (mpChat) mpChat.classList.toggle('on', online);
+    if (mpKeys) mpKeys.style.display = online ? '' : 'none';
+    if (mpVoicePauseRow) mpVoicePauseRow.style.display = online ? '' : 'none';
+    if (!online) {
+      voicePrompting = false;
+      if (chatOpen) closeChat(false);
+      mpWelcomeShown = false;
+      if (mpPill) { mpPill.style.display = 'none'; mpPillTxt = ''; }
+    } else if (!mpWelcomeShown) {
+      mpWelcomeShown = true;
+      appendChatMsg(null, isTouch
+        ? 'Ansluten till Bolmsö! Tryck Chatt eller Röst (beta).'
+        : 'Ansluten till Bolmsö! Tryck T för chatt eller V för röstchatt (beta).', 'sys');
+    }
+  }
+
+  if (mpChatForm && mpChatIn) {
+    mpChatForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const txt = mpChatIn.value.trim();
+      if (txt) {
+        if (!NET.sendChat(txt)) {
+          say('Kunde inte skicka – inte ansluten till servern.', 2400);
+          return;
+        }
+      }
+      mpChatIn.value = '';
+      closeChat(true);
+    });
+    mpChatIn.addEventListener('keydown', e => {
+      if (e.code === 'Escape') { e.preventDefault(); closeChat(false); }
+      e.stopPropagation();
+    });
+    mpChatIn.addEventListener('keyup', e => e.stopPropagation());
+    mpChatIn.addEventListener('pointerdown', e => e.stopPropagation());
+    mpChatIn.addEventListener('mousedown', e => e.stopPropagation());
+    mpChatIn.addEventListener('blur', () => {
+      setTimeout(() => {
+        if (chatOpen && mpChat && !mpChat.contains(document.activeElement)) closeChat(false);
+      }, 0);
+    });
+  }
+  if (mpChat) {
+    mpChat.addEventListener('pointerdown', e => { if (chatOpen) e.stopPropagation(); });
+    mpChat.addEventListener('mousedown', e => { if (chatOpen) e.stopPropagation(); });
+  }
+  if (mpChatBtn) {
+    mpChatBtn.addEventListener('pointerdown', e => e.stopPropagation());
+    mpChatBtn.addEventListener('mousedown', e => e.stopPropagation());
+    mpChatBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (chatOpen) closeChat(false);
+      else openChat(true);
+    });
+  }
+  if (mpVoiceBtn) {
+    mpVoiceBtn.addEventListener('pointerdown', e => e.stopPropagation());
+    mpVoiceBtn.addEventListener('mousedown', e => e.stopPropagation());
+    mpVoiceBtn.addEventListener('click', e => { e.stopPropagation(); toggleVoiceAction(); });
+  }
+  if (mpVoiceLeave) {
+    mpVoiceLeave.addEventListener('pointerdown', e => e.stopPropagation());
+    mpVoiceLeave.addEventListener('mousedown', e => e.stopPropagation());
+    mpVoiceLeave.addEventListener('click', e => { e.stopPropagation(); leaveVoiceAction(); });
+  }
+  if (mpVoicePauseBtn) {
+    mpVoicePauseBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (typeof VOICE !== 'undefined' && (VOICE.active || VOICE.joining)) leaveVoiceAction();
+      else toggleVoiceAction();
+    });
+  }
+
+  NET.on('status', syncMpOnlineUi);
+  NET.on('chat', m => appendChatMsg(m.name, m.text, m.self ? 'self' : '', m.n));
+  NET.on('chat_err', code => {
+    say(code === 'rate' ? 'Skriv lite lugnare i chatten.' : 'Meddelandet kunde inte skickas.', 2200);
+  });
+  NET.on('join', (n, o) => appendChatMsg(null, ((o && o.name) || 'En älg') + ' anslöt till Bolmsö.', 'sys'));
+  NET.on('leave', (n, o) => appendChatMsg(null, ((o && o.name) || 'En älg') + ' lämnade Bolmsö.', 'sys'));
+  if (typeof VOICE !== 'undefined') {
+    VOICE.onState(renderVoiceUi);
+    VOICE.onNotice(msg => say(msg, 3200));
+    renderVoiceUi({ supported: VOICE.supported, active: VOICE.active, joining: VOICE.joining, muted: VOICE.muted, speaking: VOICE.speaking, peerCount: VOICE.peerCount, connectedCount: VOICE.connectedCount });
+  }
   NET.on('event', (k, o) => {
     const s = o.st;
     if (!s || s.away || k !== 'bellow') return;
@@ -1918,17 +2195,18 @@
     if (d < 90) AUDIO.bellow();
     if (d < 250) ENG.particles.burst(s.x + Math.sin(s.h) * 1.9, s.y + 2.3, s.z + Math.cos(s.h) * 1.9, 8, [0.92, 0.96, 1.0], 2.5, 0.14, 0.5, -1);
   });
-  let mpPillTxt = '';
   function netTick(dt) {
+    const away = !started || ended || (SBX && SBX.active) || (BDX && BDX.active && !BDX.onTerrace) || (RACEX && RACEX.active);
     if (started && !ended) {
-      const away = (SBX && SBX.active) || (BDX && BDX.active && !BDX.onTerrace) || (RACEX && RACEX.active);
       const seat = !!(elk.drivePose && BARNX && BARNX.aboard);
       NET.send(elk, (elk.swim ? NET.F_SWIM : 0) | (elk.wasAirborne ? NET.F_AIR : 0) | (seat ? NET.F_DRIVE | NET.F_SEAT : 0) | (away ? NET.F_AWAY : 0));
       if (away) NET.placeTags(null, null, 0, 0, true);
     }
     NET.update(dt);
+    if (typeof VOICE !== 'undefined') VOICE.update(elk, camYaw, away);
     if (mpPill) {
-      const c = NET.count, t = c > 1 ? c + ' älgar online' : '';
+      const c = NET.count;
+      const t = NET.online ? (c === 1 ? '1 älg online' : c + ' älgar online') : '';
       if (t !== mpPillTxt) { mpPillTxt = t; mpPill.textContent = t; mpPill.style.display = t ? '' : 'none'; }
     }
   }
