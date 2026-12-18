@@ -4,11 +4,12 @@ A small WebSocket relay that lets players see each other's elks, with their name
 
 ## Run it locally
 
+Requires Rust (`cargo`).
+
 ```sh
 cd server
-npm install
-npm test        # starts the relay on a free port and checks it with two fake players
-npm start       # listens on :8080
+cargo test      # runs unit tests + integration tests with fake players
+cargo run       # listens on :8080
 ```
 
 Then open the game with `?mp=ws://localhost:8080` added to the address.
