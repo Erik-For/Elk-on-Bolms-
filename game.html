@@ -76,15 +76,55 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
 #msg.on{opacity:1;transform:translateY(0)}
 
 /* Desktop keybind bar & Mobile touch controls */
-#keys-bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#0f1713bf;border:1px solid #ffffff2e;border-radius:10px;padding:6px 14px;font-size:12.5px;color:#e6eee8;display:flex;gap:12px;align-items:center;pointer-events:none;z-index:9;white-space:nowrap;backdrop-filter:blur(4px)}
+#keys-bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#0f1713bf;border:1px solid #ffffff2e;border-radius:10px;padding:6px 14px;font-size:12.5px;color:#e6eee8;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px;align-items:center;pointer-events:none;z-index:9;max-width:calc(100vw - 24px);backdrop-filter:blur(4px)}
 #keys-bar b{color:#ffd65a}
 #touch-ui{display:none}
+.mp-controls{display:none;flex-wrap:wrap;gap:6px;align-items:center;pointer-events:auto}
+.mp-controls.on{display:flex}
+.mp-btn{background:#141e18e0;color:#fff;border:1.5px solid #ffffff55;border-radius:9px;padding:4px 10px;font:700 12.5px inherit;cursor:pointer;box-shadow:0 2px 8px #0005;display:inline-flex;align-items:center;gap:5px}
+.mp-btn:active{transform:translateY(1px)}
+#mp-voice-btn.on{background:#1d4d2ce8;border-color:#6ee7b7}
+#mp-voice-btn.muted{background:#4d2a1de8;border-color:#fca5a5}
+#mp-voice-btn.speaking{box-shadow:0 0 0 2px #6ee7b7,0 2px 10px #34d39988}
+#mp-voice-leave{display:none;padding:4px 8px;background:#4d1d1de8;border-color:#fca5a5}
+#mp-voice-leave.on{display:inline-flex}
+#mp-chat{position:fixed;left:calc(env(safe-area-inset-left) + 14px);bottom:56px;width:min(360px,42vw);display:none;flex-direction:column;gap:6px;z-index:15;pointer-events:none}
+#mp-chat.on{display:flex}
+#mp-chat.open{pointer-events:auto;z-index:25}
+#mp-chat-log{display:flex;flex-direction:column;gap:4px;max-height:164px;overflow-y:auto;padding:4px 0;transition:opacity .35s;pointer-events:none;scrollbar-width:thin}
+#mp-chat.idle:not(.open) #mp-chat-log{opacity:.65}
+#mp-chat.open #mp-chat-log{pointer-events:auto;background:#0d1511d6;border:1.5px solid #ffffff38;border-radius:10px;padding:8px 10px;backdrop-filter:blur(4px)}
+.mp-msg{background:#0d1511c2;border-radius:8px;padding:4px 9px;font-size:13px;line-height:1.35;color:#f3f7f4;text-shadow:0 1px 2px #000;word-break:break-word;align-self:flex-start;max-width:100%}
+#mp-chat.open .mp-msg{background:transparent;padding:1px 0}
+.mp-msg .mp-who{font-weight:800;color:#ffd65a;margin-right:5px}
+.mp-msg.self .mp-who{color:#86efac}
+.mp-msg.sys{font-style:italic;color:#c7ddd0;font-size:12px}
+.mp-mute{display:none;margin-left:6px;padding:1px 6px;border-radius:6px;border:1px solid #ffffff44;background:#ffffff14;color:#d6e4dc;font:700 11px inherit;cursor:pointer;vertical-align:middle}
+#mp-chat.open .mp-mute{display:inline-block}
+.mp-mute:hover{background:#7a2222;color:#fff;border-color:#fca5a5}
+#mp-chat-form{display:none;gap:6px;align-items:center}
+#mp-chat.open #mp-chat-form{display:flex}
+#mp-chat-in{flex:1;min-width:0;height:38px;border:2px solid #ffffff66;border-radius:10px;padding:0 11px;font:600 14px inherit;color:#fff;background:#0d1511eb;user-select:text;-webkit-user-select:text;outline:none}
+#mp-chat-in:focus{border-color:#ffd65a}
+#mp-chat-send{height:38px;padding:0 13px;border:0;border-radius:10px;background:var(--red);color:#fff;font:700 13.5px inherit;box-shadow:0 3px 0 var(--red-d);cursor:pointer;flex-shrink:0}
 @media (pointer:coarse){
   #keys-bar{display:none}
   #touch-ui{display:block}
+  #mp-chat{top:calc(env(safe-area-inset-top) + 150px);bottom:auto;left:calc(env(safe-area-inset-left) + 12px);width:min(280px,calc(100vw - 132px))}
+  #mp-chat-log{max-height:110px}
+  #mp-chat.open{top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);width:min(420px,calc(100vw - 24px));bottom:auto}
+  #mp-chat.open #mp-chat-log{max-height:30vh}
+  #mp-chat-in{font-size:16px;height:42px}
+  #mp-chat-send{height:42px}
 }
 body.touch #keys-bar{display:none}
 body.touch #touch-ui{display:block}
+body.touch #mp-chat{top:calc(env(safe-area-inset-top) + 150px);bottom:auto;left:calc(env(safe-area-inset-left) + 12px);width:min(280px,calc(100vw - 132px))}
+body.touch #mp-chat-log{max-height:110px}
+body.touch #mp-chat.open{top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);width:min(420px,calc(100vw - 24px));bottom:auto}
+body.touch #mp-chat.open #mp-chat-log{max-height:30vh}
+body.touch #mp-chat-in{font-size:16px;height:42px}
+body.touch #mp-chat-send{height:42px}
 #joy{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid #ffffff99;background:#ffffff22;display:none;pointer-events:none;z-index:11}
 #knob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:#fffd;transform:translate(-50%,-50%);box-shadow:0 2px 6px #0005}
 .btn{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 20px);width:68px;height:68px;border-radius:50%;border:3px solid #fff;background:var(--red);color:#fff;font:700 14px inherit;box-shadow:0 4px 0 var(--red-d);touch-action:none;z-index:11;cursor:pointer}
@@ -164,6 +204,11 @@ body.touch #touch-ui{display:block}
     <div class="stam-row"><div class="bar-wrap" title="Ork"><div class="bar-fill" id="stam-bar"></div></div><span id="gait">Vila</span></div>
   </div>
   <div id="mp-pill" style="display:none;align-self:flex-start;margin-top:4px;padding:3px 10px;border-radius:10px;background:rgba(20,28,22,.6);color:#fff;font:700 13px system-ui"></div>
+  <div class="mp-controls" id="mp-controls">
+    <button class="mp-btn" id="mp-chat-btn" type="button" title="Öppna chatt (T eller Enter)">Chatt</button>
+    <button class="mp-btn" id="mp-voice-btn" type="button" title="Närhetsbaserad röstchatt i beta (V) – går via servern">Röst (beta): Av</button>
+    <button class="mp-btn" id="mp-voice-leave" type="button" title="Lämna röstchatten" aria-label="Lämna röstchatten">✕</button>
+  </div>
   <div id="fika-pill">FIKA TURBO <span id="fika-t">14 s</span></div>
   <button id="stop" type="button">Avsluta och spara</button>
 </div>
@@ -180,6 +225,14 @@ body.touch #touch-ui{display:block}
   <div id="msg"></div>
 </div>
 
+<div id="mp-chat" aria-label="Flerspelarchatt">
+  <div id="mp-chat-log" role="log" aria-live="polite"></div>
+  <form id="mp-chat-form" autocomplete="off">
+    <input id="mp-chat-in" type="text" maxlength="140" placeholder="Skriv till andra älgar… (Esc stänger)" aria-label="Chattmeddelande">
+    <button id="mp-chat-send" type="submit">Skicka</button>
+  </form>
+</div>
+
 <div id="keys-bar">
   <span><b>WASD</b> Gå</span>
   <span><b>Shift</b> Galopp · <b>Alt</b> Skritt</span>
@@ -187,6 +240,7 @@ body.touch #touch-ui{display:block}
   <span><b>Klick / F</b> Stånga</span>
   <span><b>Q</b> Böla</span>
   <span><b>M</b> Karta</span>
+  <span id="mp-keys" style="display:none"><b>T</b> Chatt · <b>V</b> Röst (beta)</span>
   <span><b>Esc</b> Släpp / Paus</span>
 </div>
 
@@ -233,6 +287,7 @@ body.touch #touch-ui{display:block}
   <div class="row-ctrl"><span>Muskänslighet</span><input id="sens" type="range" min="0.4" max="2.4" step="0.1" value="1.0"><span id="sens-v">1.0×</span></div>
   <div class="row-ctrl"><span>Vinternatt med ljusälg</span><button class="cta sec" id="xmas-btn" style="width:auto;padding:0 16px;margin:0">Julläge: AV</button></div>
   <div class="row-ctrl"><span>Ljudeffekter och sirener</span><button class="cta sec" id="mute-btn" style="width:auto;padding:0 16px;margin:0">Ljud: PÅ</button></div>
+  <div class="row-ctrl" id="mp-voice-pause-row" style="display:none"><span>Röstchatt i närheten (beta)<br><small style="font-weight:400;color:#555">Hörs inom 85 m via servern. Hörlurar rekommenderas.</small></span><button class="cta sec" id="mp-voice-pause-btn" type="button" style="width:auto;padding:0 16px;margin:0">Gå med i röstchatt</button></div>
   <button class="cta" id="resume">Fortsätt och lås muspekaren</button>
   <button class="cta sec" id="stop-pause" style="display:none;background:#2f4d2a;box-shadow:0 4px 0 #1a2c17">Avsluta och spara poängen</button>
   <button class="cta sec" id="restart-p">Börja om</button>
@@ -13972,7 +14027,8 @@ const FAMILY = (() => {
 
 
 // === src/net.js ===
-// Multiplayer: other players' elks on the same island, with their names floating above them.
+// Multiplayer: other players' elks on the same island, with their names floating above them,
+// plus live text chat and server-relayed binary frames for experimental proximity voice chat.
 //
 // Each browser runs its own world (police, wolves, apples, smashed things all stay local) and only shares
 // its own elk: position, heading, speed, stride phase and a few flags, 10 times a second, through the small
@@ -13997,10 +14053,16 @@ const NET = (() => {
   } catch (e) {}
 
   let ws = null, me = 0, open = false, wanted = false, retryMs = 3000, retryT = null, lastSend = 0, lastSent = null;
-  let myName = 'Älg';
-  const others = new Map();      // n -> { name, buf: [{t, x, y, z, h, sp, ph, f}], st, tag, ramT, inst }
-  const listeners = { event: [] };
+  let myName = 'Älg', hasChatVoice = false;
+  const others = new Map();      // n -> { name, buf, st, tag, ramT, inst, skinT, voice, speaking }
+  const mutedPlayers = new Set(); // locally muted player ids (blocks both chat and voice)
+  const listeners = { event: [], chat: [], chat_err: [], status: [], join: [], leave: [], voice: [], voice_data: [], mute: [] };
   const clock = () => performance.now() / 1000;
+  function emit(k, ...args) {
+    (listeners[k] || []).forEach(fn => {
+      try { fn(...args); } catch (e) { console.warn('[NET]', k, e); }
+    });
+  }
 
   // ---- name tags: one HTML label per other elk, positioned over its head each frame ----
   let layer = null;
@@ -14028,11 +14090,35 @@ const NET = (() => {
     return u;
   }
 
+  function handleBinaryVoice(buf) {
+    const bytes = buf instanceof Uint8Array
+      ? buf
+      : (ArrayBuffer.isView(buf) ? new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength) : new Uint8Array(buf));
+    if (bytes.length < 12 || bytes[0] !== 0x56) return;
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const from = dv.getUint32(1, true);
+    if (!from || from === me || mutedPlayers.has(from)) return;
+    emit('voice_data', from, bytes);
+  }
+
   function connect() {
     if (!url || ws) return;
     try { ws = new WebSocket(wsUrl()); } catch (e) { ws = null; retry(); return; }
-    ws.onopen = () => { open = true; retryMs = 3000; ws.send(JSON.stringify({ t: 'hello', name: myName })); };
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = () => {
+      open = true;
+      retryMs = 3000;
+      ws.send(JSON.stringify({ t: 'hello', name: myName }));
+    };
     ws.onmessage = ev => {
+      if (typeof ev.data !== 'string') {
+        if (ev.data instanceof ArrayBuffer || ArrayBuffer.isView(ev.data)) {
+          handleBinaryVoice(ev.data);
+        } else if (typeof Blob !== 'undefined' && ev.data instanceof Blob && ev.data.arrayBuffer) {
+          ev.data.arrayBuffer().then(handleBinaryVoice).catch(() => {});
+        }
+        return;
+      }
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.t === 's') {
         const t = clock();
@@ -14044,17 +14130,45 @@ const NET = (() => {
         }
       } else if (m.t === 'welcome') {
         me = m.you;
-        for (const [n, name] of m.players) addOther(n, name);
-      } else if (m.t === 'join') addOther(m.n, m.name);
-      else if (m.t === 'leave') removeOther(m.n);
-      else if (m.t === 'e') {
+        hasChatVoice = Array.isArray(m.voice);
+        const vSet = new Set(hasChatVoice ? m.voice : []);
+        for (const [n, name] of m.players) addOther(n, name, vSet.has(n));
+        emit('status', true);
+      } else if (m.t === 'join') {
+        const o = addOther(m.n, m.name, false);
+        if (o) emit('join', m.n, o);
+      } else if (m.t === 'leave') {
+        const o = others.get(m.n);
+        mutedPlayers.delete(m.n);
+        removeOther(m.n);
+        if (o) emit('leave', m.n, o);
+      } else if (m.t === 'e') {
         const o = others.get(m.n);
         if (!o) return;
         if (m.k === 'ram') o.ramT = 0.36;
-        listeners.event.forEach(fn => fn(m.k, o));
+        emit('event', m.k, o);
+      } else if (m.t === 'chat') {
+        if (typeof m.text !== 'string' || !m.text) return;
+        if (m.n !== me && mutedPlayers.has(m.n)) return;
+        emit('chat', { n: m.n, name: String(m.name || 'Älg'), text: m.text, self: m.n === me });
+      } else if (m.t === 'chat_err') {
+        emit('chat_err', String(m.code || 'err'));
+      } else if (m.t === 'voice') {
+        const o = others.get(m.n);
+        if (!o) return;
+        o.voice = !!m.on;
+        if (!o.voice) o.speaking = false;
+        emit('voice', m.n, o.voice, o);
       }
     };
-    ws.onclose = () => { ws = null; open = false; me = 0; for (const n of [...others.keys()]) removeOther(n); retry(); };
+    ws.onclose = () => {
+      const wasOnline = me !== 0;
+      ws = null; open = false; me = 0; hasChatVoice = false;
+      mutedPlayers.clear();
+      for (const n of [...others.keys()]) removeOther(n);
+      if (wasOnline) emit('status', false);
+      retry();
+    };
     ws.onerror = () => { try { ws && ws.close(); } catch (e) {} };
   }
   function retry() {
@@ -14062,10 +14176,12 @@ const NET = (() => {
     retryT = setTimeout(() => { retryT = null; connect(); }, retryMs);
     retryMs = Math.min(60000, retryMs * 1.6);
   }
-  function addOther(n, name) {
-    if (n === me) return;
+  function addOther(n, name, voiceOn = false) {
+    if (n === me) return null;
     removeOther(n);
-    others.set(n, { name, buf: [], st: null, tag: makeTag(name), ramT: 0, inst: null, skinT: -1 });
+    const o = { name, buf: [], st: null, tag: makeTag(name), tagTxt: name, ramT: 0, inst: null, skinT: -1, voice: !!voiceOn, speaking: false };
+    others.set(n, o);
+    return o;
   }
   function removeOther(n) {
     const o = others.get(n);
@@ -14107,6 +14223,30 @@ const NET = (() => {
     ws.send(JSON.stringify(s));
   }
   function event(k) { if (open && ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'e', k })); }
+  function sendChat(text) {
+    const clean = [...String(text || '').trim()].slice(0, 140).join('');
+    if (!clean || !open || !ws || ws.readyState !== 1) return false;
+    ws.send(JSON.stringify({ t: 'chat', text: clean }));
+    return true;
+  }
+  function setVoice(on) {
+    if (open && ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'voice', on: !!on }));
+  }
+  function sendVoiceFrame(bytes) {
+    if (!open || !ws || ws.readyState !== 1) return false;
+    if (typeof ws.bufferedAmount === 'number' && ws.bufferedAmount > 16384) return false;
+    ws.send(bytes);
+    return true;
+  }
+  function mutePlayer(id, on) {
+    if (!id || id === me) return;
+    if (on) mutedPlayers.add(id);
+    else mutedPlayers.delete(id);
+    const o = others.get(id);
+    if (o && on) o.speaking = false;
+    emit('mute', id, !!on);
+  }
+  function isPlayerMuted(id) { return mutedPlayers.has(id); }
 
   const lerp = (a, b, u) => a + (b - a) * u;
   function lerpAng(a, b, u) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * u; }
@@ -14143,7 +14283,7 @@ const NET = (() => {
 
   // Moves the name tags over the elks' heads. vp = the camera's view-projection matrix (column-major).
   function placeTags(vp, eye, w, h, hidden) {
-    for (const o of others.values()) {
+    for (const [id, o] of others) {
       const s = o.st, d = o.tag;
       if (!d) continue;
       if (!s || s.away || hidden || !vp) { d.style.display = 'none'; continue; }
@@ -14154,6 +14294,8 @@ const NET = (() => {
       const sx = ((vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / cw * 0.5 + 0.5) * w;
       const sy = (0.5 - (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / cw * 0.5) * h;
       if (sx < -200 || sx > w + 200 || sy < -60 || sy > h + 60) { d.style.display = 'none'; continue; }
+      const wantTxt = mutedPlayers.has(id) ? ('🔇 ' + o.name) : (o.speaking ? ('🔊 ' + o.name) : o.name);
+      if (o.tagTxt !== wantTxt) { o.tagTxt = wantTxt; d.textContent = wantTxt; }
       const k = Math.max(0.55, Math.min(1.1, 22 / Math.max(1, dist)));
       d.style.display = 'block';
       d.style.opacity = dist > TAG_RANGE * 0.75 ? String((TAG_RANGE - dist) / (TAG_RANGE * 0.25)) : '1';
@@ -14163,12 +14305,612 @@ const NET = (() => {
 
   return {
     get enabled() { return !!url; },
-    get online() { return open; },
-    get count() { return open ? others.size + 1 : 0; },
+    get online() { return open && me !== 0; },
+    get supportsChat() { return open && me !== 0 && hasChatVoice; },
+    get me() { return me; },
+    get count() { return open && me !== 0 ? others.size + 1 : 0; },
     others,
     F_SWIM, F_AIR, F_DRIVE, F_SEAT, F_AWAY,
-    start, peek, send, event, update, placeTags,
+    start, peek, send, event, sendChat, setVoice, sendVoiceFrame, mutePlayer, isPlayerMuted, update, placeTags,
     on(k, fn) { (listeners[k] = listeners[k] || []).push(fn); },
+  };
+})();
+
+
+// === src/voice.js ===
+// Experimental proximity-based voice chat relayed through the game server (opt-in, multiplayer only).
+//
+// Audio is captured at 12 kHz mono, compressed with 4-bit IMA-ADPCM (~6 KB/s only while speaking),
+// and sent as binary WebSocket frames to the Forsum Cloud relay. The relay forwards each frame
+// strictly to opted-in players within 95 m (and never to players in minigames), so player IP
+// addresses are never exposed to other players and voice works behind mobile CGNAT / firewalls.
+//
+// Incoming voices are decoded into Web Audio with jitter buffering, 3D distance falloff (10–85 m),
+// and stereo left/right panning.
+const VOICE = (() => {
+  const NEAR_DIST = 10;          // full volume within 10 m
+  const MAX_DIST = 85;           // fades smoothly to silence at 85 m
+  const RELAY_DIST = 95;         // server proximity forwarding range (m)
+  const VOICE_RATE = 12000;      // 12 kHz mono speech sample rate
+  const FRAME_SAMPLES = 600;     // 50 ms per packet (307 bytes C2S = ~6.1 KB/s while talking)
+  const VOICE_MAGIC = 0x56;      // 'V' binary frame header tag
+  const VAD_THRESH = 0.015;      // RMS threshold to trigger speech transmission
+  const VAD_HANG_FRAMES = 6;     // 300 ms hang-time so word endings are never clipped
+  const SENDER_IDLE_MS = 15000;  // release idle remote audio nodes after 15 s of silence
+
+  // Standard IMA-ADPCM tables (zero dependencies, cross-browser identical on iOS/Android/Desktop).
+  const IMA_INDEX = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
+  const IMA_STEP = [
+    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66,
+    73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449,
+    494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272,
+    2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442,
+    11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767,
+  ];
+
+  function encodeFrame(samples, count, seq, state) {
+    const out = new Uint8Array(7 + Math.ceil(count / 2));
+    const dv = new DataView(out.buffer);
+    let pred = state.pred | 0;
+    let idx = state.idx | 0;
+    out[0] = VOICE_MAGIC;
+    out[1] = seq & 255;
+    dv.setInt16(2, pred, true);
+    out[4] = idx;
+    dv.setUint16(5, count, true);
+
+    for (let i = 0; i < count; i++) {
+      const s = Math.max(-32768, Math.min(32767, Math.round(samples[i] * 32767)));
+      let diff = s - pred;
+      let code = 0;
+      if (diff < 0) { code = 8; diff = -diff; }
+      const step = IMA_STEP[idx];
+      let delta = step >> 3;
+      if (diff >= step) { code |= 4; diff -= step; delta += step; }
+      if (diff >= (step >> 1)) { code |= 2; diff -= (step >> 1); delta += (step >> 1); }
+      if (diff >= (step >> 2)) { code |= 1; delta += (step >> 2); }
+      pred += (code & 8) ? -delta : delta;
+      if (pred > 32767) pred = 32767;
+      else if (pred < -32768) pred = -32768;
+      idx += IMA_INDEX[code];
+      if (idx < 0) idx = 0;
+      else if (idx > 88) idx = 88;
+      if (i & 1) out[7 + (i >> 1)] |= (code << 4);
+      else out[7 + (i >> 1)] = code;
+    }
+    state.pred = pred;
+    state.idx = idx;
+    return out;
+  }
+
+  function decodeFrame(bytes) {
+    if (!bytes || bytes.length < 12 || bytes[0] !== VOICE_MAGIC) return null;
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const seq = bytes[5];
+    let pred = dv.getInt16(6, true);
+    let idx = bytes[8];
+    const count = dv.getUint16(9, true);
+    if (idx > 88 || count < 1 || count > 1200) return null;
+    if (bytes.length !== 11 + Math.ceil(count / 2)) return null;
+
+    const samples = new Float32Array(count);
+    let sumSq = 0;
+    for (let i = 0; i < count; i++) {
+      const b = bytes[11 + (i >> 1)];
+      const code = (i & 1) ? ((b >> 4) & 15) : (b & 15);
+      const step = IMA_STEP[idx];
+      let delta = step >> 3;
+      if (code & 4) delta += step;
+      if (code & 2) delta += (step >> 1);
+      if (code & 1) delta += (step >> 2);
+      pred += (code & 8) ? -delta : delta;
+      if (pred > 32767) pred = 32767;
+      else if (pred < -32768) pred = -32768;
+      idx += IMA_INDEX[code];
+      if (idx < 0) idx = 0;
+      else if (idx > 88) idx = 88;
+      const v = pred / 32768;
+      samples[i] = v;
+      sumSq += v * v;
+    }
+    return { seq, samples, rms: Math.sqrt(sumSq / count) };
+  }
+
+  const AC = typeof AudioContext !== 'undefined' ? AudioContext : (typeof webkitAudioContext !== 'undefined' ? webkitAudioContext : null);
+  const supported = !!AC &&
+    typeof navigator !== 'undefined' &&
+    !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+
+  let active = false;
+  let muted = false;
+  let joining = false;
+  let localSpeaking = false;
+  let joinGen = 0;
+  let joinPromise = null;
+  let nearbyCount = 0;
+
+  let ctx = null;
+  let workletLoaded = false;
+  let localStream = null;
+  let localSource = null;
+  let captureNode = null;
+  let zeroGain = null;
+  let lastElk = null;
+  let lastCamYaw = 0;
+  let lastAway = false;
+  let sendSeq = 0;
+  let vadHang = 0;
+  let encState = { pred: 0, idx: 0 };
+
+  // Downsampling accumulator (ctx.sampleRate -> VOICE_RATE)
+  const capBuf = new Float32Array(FRAME_SAMPLES);
+  let capLen = 0;
+  let resPhase = 0;
+  let resPrev = 0;
+
+  // senderId -> { id, gain, panner, nextTime, lastRecvAt, lastSeq, lastGain }
+  const senders = new Map();
+  const stateCbs = [];
+  const noticeCbs = [];
+
+  function notify() {
+    const st = {
+      active,
+      muted,
+      joining,
+      speaking: localSpeaking,
+      supported,
+      peerCount: nearbyCount,
+      connectedCount: nearbyCount,
+    };
+    for (const fn of stateCbs) {
+      try { fn(st); } catch (e) { console.warn('[VOICE] state callback failed:', e); }
+    }
+  }
+
+  function emitNotice(msg) {
+    for (const fn of noticeCbs) {
+      try { fn(msg); } catch (e) { console.warn('[VOICE] notice callback failed:', e); }
+    }
+  }
+
+  function ensureCtx() {
+    if (!ctx && AC) ctx = new AC();
+    if (ctx && ctx.state === 'suspended') {
+      try { ctx.resume(); } catch (e) { console.warn('[VOICE] AudioContext resume failed:', e); }
+    }
+    return ctx;
+  }
+
+  function isMasterMuted() {
+    return typeof AUDIO !== 'undefined' && AUDIO.isMuted && AUDIO.isMuted();
+  }
+
+  function canTransmit() {
+    return active && !muted && !lastAway && !isMasterMuted() && nearbyCount > 0 && typeof NET !== 'undefined' && NET.supportsChat;
+  }
+
+  function applyTrackEnabled(allow) {
+    if (!localStream) return;
+    for (const tr of localStream.getAudioTracks()) {
+      if (tr.enabled !== allow) tr.enabled = allow;
+    }
+  }
+
+  function stopStream(stream) {
+    if (!stream) return;
+    for (const tr of stream.getTracks()) {
+      try { tr.onended = null; tr.stop(); } catch (e) {}
+    }
+  }
+
+  function removeSender(id) {
+    const s = senders.get(id);
+    if (!s) return;
+    senders.delete(id);
+    for (const node of [s.panner, s.gain]) {
+      if (node && node.disconnect) {
+        try { node.disconnect(); } catch (e) {}
+      }
+    }
+    const o = typeof NET !== 'undefined' ? NET.others.get(id) : null;
+    if (o) o.speaking = false;
+  }
+
+  function getOrCreateSender(id) {
+    let s = senders.get(id);
+    if (s) return s;
+    const c = ensureCtx();
+    if (!c) return null;
+    const o = typeof NET !== 'undefined' ? NET.others.get(id) : null;
+    const initSp = (lastElk && o && o.st) ? computeSpatial(lastElk, o.st, lastCamYaw) : { gain: 0, pan: 0 };
+    const gain = c.createGain();
+    gain.gain.value = initSp.gain;
+    let panner = null;
+    if (typeof c.createStereoPanner === 'function') {
+      panner = c.createStereoPanner();
+      panner.pan.value = initSp.pan;
+      panner.connect(gain);
+    }
+    gain.connect(c.destination);
+    s = { id, gain, panner, nextTime: 0, lastRecvAt: 0, lastSeq: -1, lastGain: initSp.gain };
+    senders.set(id, s);
+    return s;
+  }
+
+  function computeSpatial(elk, st, camYaw) {
+    if (!elk || !st || st.away || lastAway || isMasterMuted()) return { gain: 0, pan: 0 };
+    const dx = st.x - elk.x;
+    const dy = st.y - elk.y;
+    const dz = st.z - elk.z;
+    const d = Math.hypot(dx, dy, dz);
+    if (d >= MAX_DIST) return { gain: 0, pan: 0 };
+    let gain;
+    if (d <= NEAR_DIST) gain = 1;
+    else {
+      const u = 1 - (d - NEAR_DIST) / (MAX_DIST - NEAR_DIST);
+      gain = Math.max(0, Math.min(1, Math.pow(u, 1.8)));
+    }
+    let pan = 0;
+    const hDist = Math.hypot(dx, dz);
+    if (hDist > 0.5) {
+      const rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
+      pan = Math.max(-0.92, Math.min(0.92, (dx * rx + dz * rz) / hDist));
+    }
+    return { gain, pan };
+  }
+
+  function processMicSamples(input, inRate) {
+    if (!active) return;
+    const allow = canTransmit();
+    if (!allow) {
+      capLen = 0;
+      resPhase = 0;
+      resPrev = 0;
+      vadHang = 0;
+      if (localSpeaking) { localSpeaking = false; notify(); }
+      return;
+    }
+
+    const ratio = inRate / VOICE_RATE;
+    let pos = resPhase;
+    const n = input.length;
+    while (pos < n) {
+      const i0 = Math.floor(pos);
+      const frac = pos - i0;
+      const s0 = i0 < 0 ? resPrev : input[i0];
+      const s1 = i0 + 1 < n ? input[i0 + 1] : input[n - 1];
+      capBuf[capLen++] = s0 + (s1 - s0) * frac;
+      pos += ratio;
+
+      if (capLen >= FRAME_SAMPLES) {
+        let sumSq = 0;
+        for (let k = 0; k < FRAME_SAMPLES; k++) sumSq += capBuf[k] * capBuf[k];
+        const rms = Math.sqrt(sumSq / FRAME_SAMPLES);
+        if (rms > VAD_THRESH) vadHang = VAD_HANG_FRAMES;
+        else if (vadHang > 0) vadHang--;
+
+        if (vadHang > 0) {
+          const pkt = encodeFrame(capBuf, FRAME_SAMPLES, sendSeq++, encState);
+          NET.sendVoiceFrame(pkt);
+        } else {
+          encState.pred = 0;
+          encState.idx = 0;
+        }
+        const spk = vadHang > 0;
+        if (spk !== localSpeaking) { localSpeaking = spk; notify(); }
+        capLen = 0;
+      }
+    }
+    resPhase = pos - n;
+    if (n > 0) resPrev = input[n - 1];
+  }
+
+  async function setupCapture(c, stream) {
+    const src = c.createMediaStreamSource(stream);
+    const zGain = c.createGain();
+    zGain.gain.value = 0;
+    zGain.connect(c.destination);
+
+    let node = null;
+    if (c.audioWorklet && typeof AudioWorkletNode !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) {
+      try {
+        if (!workletLoaded) {
+          const workletSrc = 'class ElkMic extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0}process(i){const ch=i[0]&&i[0][0];if(!ch||!ch.length)return true;let o=0;while(o<ch.length){const k=Math.min(ch.length-o,2048-this.n);this.b.set(ch.subarray(o,o+k),this.n);this.n+=k;o+=k;if(this.n>=2048){const out=this.b;this.b=new Float32Array(2048);this.n=0;this.port.postMessage(out,[out.buffer])}}return true}}registerProcessor("elk-mic",ElkMic);';
+          const blobUrl = URL.createObjectURL(new Blob([workletSrc], { type: 'application/javascript' }));
+          try {
+            await c.audioWorklet.addModule(blobUrl);
+            workletLoaded = true;
+          } finally {
+            URL.revokeObjectURL(blobUrl);
+          }
+        }
+        node = new AudioWorkletNode(c, 'elk-mic');
+        node.port.onmessage = e => {
+          if (e.data && e.data.length) processMicSamples(e.data, c.sampleRate);
+        };
+        src.connect(node);
+        node.connect(zGain);
+      } catch (e) {
+        console.warn('[VOICE] AudioWorklet unavailable, falling back to ScriptProcessor:', e);
+        node = null;
+      }
+    }
+
+    if (!node && typeof c.createScriptProcessor === 'function') {
+      node = c.createScriptProcessor(2048, 1, 1);
+      node.onaudioprocess = e => {
+        const ch = e.inputBuffer.getChannelData(0);
+        if (ch && ch.length) processMicSamples(ch, c.sampleRate);
+      };
+      src.connect(node);
+      node.connect(zGain);
+    }
+
+    return { src, node, zGain };
+  }
+
+  function handleVoiceData(from, bytes) {
+    if (!active || lastAway || isMasterMuted()) return;
+    if (typeof NET === 'undefined' || !NET.online || (NET.isPlayerMuted && NET.isPlayerMuted(from))) return;
+    const o = NET.others.get(from);
+    if (!o || !o.voice) return;
+
+    const dec = decodeFrame(bytes);
+    if (!dec) return;
+    const c = ensureCtx();
+    if (!c) return;
+    const s = getOrCreateSender(from);
+    if (!s) return;
+
+    const nowMs = performance.now();
+    const gap = nowMs - s.lastRecvAt > 180 || ((s.lastSeq + 1) & 255) !== dec.seq;
+    s.lastRecvAt = nowMs;
+    s.lastSeq = dec.seq;
+
+    // Gentle 2 ms fade-in at talkspurt boundaries prevents audible clicks.
+    const samples = dec.samples;
+    if (gap) {
+      const fade = Math.min(24, samples.length);
+      for (let i = 0; i < fade; i++) samples[i] *= i / fade;
+    }
+
+    try {
+      const abuf = c.createBuffer(1, samples.length, VOICE_RATE);
+      abuf.copyToChannel(samples, 0);
+      const bsrc = c.createBufferSource();
+      bsrc.buffer = abuf;
+      bsrc.connect(s.panner || s.gain);
+      bsrc.onended = () => { try { bsrc.disconnect(); } catch (e) {} };
+
+      const now = c.currentTime;
+      if (!s.nextTime || s.nextTime < now + 0.01 || s.nextTime > now + 0.35) {
+        s.nextTime = now + 0.075;
+      }
+      bsrc.start(s.nextTime);
+      s.nextTime += samples.length / VOICE_RATE;
+    } catch (e) {
+      console.warn('[VOICE] playback schedule failed:', e);
+    }
+
+    o.speaking = s.lastGain > 0.04 && dec.rms > 0.012;
+  }
+
+  function join() {
+    if (!supported) return Promise.resolve({ ok: false, reason: 'Röstchatt stöds inte i den här webbläsaren.' });
+    if (typeof NET === 'undefined' || !NET.supportsChat) return Promise.resolve({ ok: false, reason: 'Röstchatt kräver anslutning till en uppdaterad flerspelarserver.' });
+    if (active) return Promise.resolve({ ok: true });
+    if (joinPromise) return joinPromise;
+
+    const myGen = ++joinGen;
+    joining = true;
+    notify();
+
+    joinPromise = (async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+          video: false,
+        });
+
+        // Guard against disconnect, leave(), or a newer join() while awaiting permission.
+        if (myGen !== joinGen || !NET.online) {
+          stopStream(stream);
+          if (myGen === joinGen) { joining = false; joinPromise = null; notify(); }
+          return { ok: false, reason: 'Anslutningen avbröts innan mikrofonen startade.' };
+        }
+
+        const c = ensureCtx();
+        if (!c) {
+          stopStream(stream);
+          if (myGen === joinGen) { joining = false; joinPromise = null; notify(); }
+          return { ok: false, reason: 'Ljudmotorn kunde inte startas i webbläsaren.' };
+        }
+
+        const cap = await setupCapture(c, stream);
+        if (!cap.node) {
+          try { cap.src && cap.src.disconnect(); cap.zGain && cap.zGain.disconnect(); } catch (e) {}
+          stopStream(stream);
+          if (myGen === joinGen) { joining = false; joinPromise = null; notify(); }
+          return { ok: false, reason: 'Ljudinspelning stöds inte i den här webbläsaren.' };
+        }
+        if (myGen !== joinGen || !NET.online) {
+          try { cap.node && cap.node.disconnect(); cap.src && cap.src.disconnect(); cap.zGain && cap.zGain.disconnect(); } catch (e) {}
+          stopStream(stream);
+          if (myGen === joinGen) { joining = false; joinPromise = null; notify(); }
+          return { ok: false, reason: 'Anslutningen avbröts innan mikrofonen startade.' };
+        }
+
+        localStream = stream;
+        localSource = cap.src;
+        captureNode = cap.node;
+        zeroGain = cap.zGain;
+        capLen = 0;
+        resPhase = 0;
+        resPrev = 0;
+        vadHang = 0;
+        encState = { pred: 0, idx: 0 };
+
+        for (const tr of stream.getAudioTracks()) {
+          tr.onended = () => {
+            if (active && localStream === stream) {
+              leave();
+              emitNotice('Mikrofonen kopplades från.');
+            }
+          };
+        }
+
+        active = true;
+        muted = false;
+        joining = false;
+        joinPromise = null;
+        applyTrackEnabled(canTransmit());
+        NET.setVoice(true);
+        notify();
+        return { ok: true };
+      } catch (e) {
+        if (myGen === joinGen) leave();
+        return { ok: false, reason: 'Kunde inte starta mikrofonen (kontrollera tillåtelse och HTTPS).' };
+      }
+    })();
+
+    return joinPromise;
+  }
+
+  function leave() {
+    joinGen++;
+    joinPromise = null;
+    joining = false;
+    const wasActive = active;
+    active = false;
+    muted = false;
+    localSpeaking = false;
+    nearbyCount = 0;
+    capLen = 0;
+    vadHang = 0;
+
+    if (captureNode) {
+      try {
+        if (captureNode.port) captureNode.port.onmessage = null;
+        captureNode.onaudioprocess = null;
+        captureNode.disconnect();
+      } catch (e) {}
+      captureNode = null;
+    }
+    if (localSource) {
+      try { localSource.disconnect(); } catch (e) {}
+      localSource = null;
+    }
+    if (zeroGain) {
+      try { zeroGain.disconnect(); } catch (e) {}
+      zeroGain = null;
+    }
+    for (const id of [...senders.keys()]) removeSender(id);
+    stopStream(localStream);
+    localStream = null;
+    if (ctx && ctx.state === 'running' && typeof ctx.suspend === 'function') {
+      try { ctx.suspend(); } catch (e) {}
+    }
+    if (wasActive && typeof NET !== 'undefined' && NET.online) NET.setVoice(false);
+    notify();
+  }
+
+  function setMuted(m) {
+    muted = !!m;
+    if (muted) {
+      applyTrackEnabled(false);
+      vadHang = 0;
+      localSpeaking = false;
+    } else {
+      applyTrackEnabled(canTransmit());
+    }
+    notify();
+  }
+
+  function toggleMute() {
+    if (!active) return join();
+    setMuted(!muted);
+    return Promise.resolve({ ok: true });
+  }
+
+  // Update nearby voice count, outgoing mic gate, incoming 3D proximity gain/pan & speaking decay.
+  function update(elk, camYaw, selfAway) {
+    lastElk = elk;
+    lastCamYaw = camYaw || 0;
+    lastAway = !!selfAway;
+    if (!active || typeof NET === 'undefined') return;
+
+    const nowMs = performance.now();
+    const now = ctx ? ctx.currentTime : 0;
+    const masterMuted = isMasterMuted();
+
+    let near = 0;
+    for (const [id, o] of NET.others) {
+      const peerMuted = NET.isPlayerMuted && NET.isPlayerMuted(id);
+      const s = o.st;
+      if (o.voice && !peerMuted && !lastAway && s && !s.away) {
+        const d = Math.hypot(s.x - elk.x, s.y - elk.y, s.z - elk.z);
+        if (d <= RELAY_DIST) near++;
+      }
+
+      const snd = senders.get(id);
+      if (snd) {
+        if (nowMs - snd.lastRecvAt > SENDER_IDLE_MS) {
+          removeSender(id);
+          continue;
+        }
+        const sp = (!peerMuted && !masterMuted && o.voice) ? computeSpatial(elk, s, camYaw) : { gain: 0, pan: 0 };
+        snd.lastGain = sp.gain;
+        if (ctx) {
+          snd.gain.gain.setTargetAtTime(sp.gain, now, 0.06);
+          if (snd.panner) snd.panner.pan.setTargetAtTime(sp.pan, now, 0.06);
+        }
+        if (sp.gain <= 0.04 || nowMs - snd.lastRecvAt > 260) {
+          o.speaking = false;
+        }
+      } else if (o.speaking) {
+        o.speaking = false;
+      }
+    }
+
+    const prevNear = nearbyCount;
+    nearbyCount = near;
+    applyTrackEnabled(canTransmit());
+    if (!canTransmit() && localSpeaking) {
+      localSpeaking = false;
+      notify();
+    } else if (nearbyCount !== prevNear) {
+      notify();
+    }
+  }
+
+  if (typeof NET !== 'undefined') {
+    NET.on('status', online => { if (!online) leave(); });
+    NET.on('voice', (id, on) => { if (!on) removeSender(id); });
+    NET.on('mute', (id, isMuted) => { if (isMuted) removeSender(id); });
+    NET.on('leave', id => removeSender(id));
+    NET.on('voice_data', handleVoiceData);
+  }
+
+  return {
+    get supported() { return supported; },
+    get active() { return active; },
+    get joining() { return joining; },
+    get muted() { return muted; },
+    get speaking() { return localSpeaking; },
+    get peerCount() { return nearbyCount; },
+    get connectedCount() { return nearbyCount; },
+    NEAR_DIST,
+    MAX_DIST,
+    RELAY_DIST,
+    join,
+    leave,
+    setMuted,
+    toggleMute,
+    update,
+    onState(fn) { stateCbs.push(fn); },
+    onNotice(fn) { noticeCbs.push(fn); },
+    _codec: { encodeFrame, decodeFrame, FRAME_SAMPLES, VOICE_RATE },
   };
 })();
 
@@ -15123,6 +15865,7 @@ const NET = (() => {
   // ---------- Initialize Police & Wolves ----------
   function showEndScreen(kind, title, sub) {
     ended = true;
+    if (chatOpen) closeChat(false);
     if (document.pointerLockElement === cv && document.exitPointerLock) {
       document.exitPointerLock();
     }
@@ -15146,6 +15889,7 @@ const NET = (() => {
     if (ended || !got) return;
     ended = true;
     paused = false;
+    if (chatOpen) closeChat(false);
     if (document.pointerLockElement === cv && document.exitPointerLock) {
       document.exitPointerLock();
     }
@@ -15201,6 +15945,7 @@ const NET = (() => {
   function resetGame(lockNow = true) {
     ended = false;
     paused = false;
+    if (chatOpen) closeChat(false);
     got = 0;
     runT = 0;
     lastSec = -1;
@@ -15296,9 +16041,16 @@ const NET = (() => {
 
   // ---------- Pointer Lock & Input Handling ----------
   const K = {};
+  let chatOpen = false, chatHadLock = false, voicePrompting = false;
   function clearKeys() { for (const k in K) K[k] = 0; }
 
   addEventListener('keydown', e => {
+    if (chatOpen) {
+      if (e.code === 'Escape') { e.preventDefault(); closeChat(false); }
+      return;
+    }
+    const tgt = e.target;
+    if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
     if (SBX && SBX.active) { if (e.code === 'Escape') SBX.exit(); return; }
     if (BDX && BDX.active) { if (e.code === 'Escape') BDX.exit(); return; }
     if (RACEX && RACEX.active) {
@@ -15306,6 +16058,11 @@ const NET = (() => {
       if (e.code === 'Escape') RACEX.exit();
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
       return;
+    }
+    if (started && !paused && !ended && NET.supportsChat && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const onBtn = tgt && (tgt.tagName === 'BUTTON' || tgt.tagName === 'A');
+      if ((e.code === 'KeyT' || (e.code === 'Enter' && !onBtn))) { e.preventDefault(); openChat(true); return; }
+      if (e.code === 'KeyV' && !onBtn) { e.preventDefault(); toggleVoiceAction(); return; }
     }
     if (e.code === 'KeyJ' && !e.repeat) { applyXmas(!ENG.xmas, true); say(ENG.xmas ? 'God jul! Julläget är på.' : 'Julläget är av.', 1800); }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'AltLeft', 'AltRight'].includes(e.code)) {
@@ -15341,9 +16098,10 @@ const NET = (() => {
     isLocked = (document.pointerLockElement === cv);
     reticle.classList.toggle('on', isLocked);
     if (isLocked) {
+      if (chatOpen) closeChat(false);
       paused = false;
       pauseOv.classList.remove('on');
-    } else if (started && !ended && !isTouch) {
+    } else if (started && !ended && !isTouch && !chatOpen && !voicePrompting) {
       // User pressed Esc (or exited lock): release cursor cleanly & open pause menu
       paused = true;
       clearKeys();
@@ -15367,6 +16125,7 @@ const NET = (() => {
     if (isTouch) return;
     if (!started || ended) return;
     AUDIO.init();
+    if (chatOpen) closeChat(false);
     if (!isLocked) {
       if (!paused && cv.requestPointerLock) {
         try { cv.requestPointerLock(); } catch (err) {}
@@ -15383,18 +16142,21 @@ const NET = (() => {
     e.preventDefault();
   }, { passive: false });
 
-  // Prevent mobile double-tap-to-zoom & Safari pinch-zoom across buttons, canvas & HUD
+  // Prevent mobile double-tap-to-zoom & Safari pinch-zoom across canvas & non-interactive HUD
   let lastTouchEnd = 0;
+  function isInteractiveTarget(t) {
+    if (!t || !t.tagName) return false;
+    if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON' || t.tagName === 'A' || t.tagName === 'SELECT' || t.tagName === 'LABEL') return true;
+    return typeof t.closest === 'function' && !!t.closest('button, input, textarea, a, select, #mp-chat, .mp-controls');
+  }
   document.addEventListener('touchend', e => {
-    const tag = e.target && e.target.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (isInteractiveTarget(e.target)) return;
     const now = Date.now();
     if (now - lastTouchEnd <= 320) e.preventDefault();
     lastTouchEnd = now;
   }, { passive: false });
   document.addEventListener('dblclick', e => {
-    const tag = e.target && e.target.tagName;
-    if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault();
+    if (!isInteractiveTarget(e.target)) e.preventDefault();
   }, { passive: false });
   document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
   document.addEventListener('gesturechange', e => e.preventDefault(), { passive: false });
@@ -15407,6 +16169,7 @@ const NET = (() => {
     if (e.pointerType === 'touch') enableTouchMode();
     if (e.pointerType !== 'touch' && !isTouch) return;
     if (!started || paused || ended) return;
+    if (chatOpen) { closeChat(false); return; }
     AUDIO.init();
     if (touchHint) touchHint.classList.add('hide');
     try { cv.setPointerCapture(e.pointerId); } catch (err) {}
@@ -16066,9 +16829,22 @@ const NET = (() => {
     if (ETAIL !== undefined) SKIN.rot(P, ETAIL, 1, 0, 0, Math.sin(t * 2.3) * 0.15);
   }
 
-  // ---------- Multiplayer: other players' elks (src/net.js) ----------
+  // ---------- Multiplayer: other players' elks, text chat & experimental proximity voice ----------
   const mpRow = document.getElementById('mp-row'), mpName = document.getElementById('mp-name'), mpNote = document.getElementById('mp-note');
   const mpPill = document.getElementById('mp-pill');
+  const mpControls = document.getElementById('mp-controls');
+  const mpChatBtn = document.getElementById('mp-chat-btn');
+  const mpVoiceBtn = document.getElementById('mp-voice-btn');
+  const mpVoiceLeave = document.getElementById('mp-voice-leave');
+  const mpChat = document.getElementById('mp-chat');
+  const mpChatLog = document.getElementById('mp-chat-log');
+  const mpChatForm = document.getElementById('mp-chat-form');
+  const mpChatIn = document.getElementById('mp-chat-in');
+  const mpKeys = document.getElementById('mp-keys');
+  const mpVoicePauseRow = document.getElementById('mp-voice-pause-row');
+  const mpVoicePauseBtn = document.getElementById('mp-voice-pause-btn');
+  let mpChatFadeT = null, mpWelcomeShown = false, mpPillTxt = '';
+
   if (NET.enabled && mpRow) {
     try { mpName.value = localStorage.getItem('elkName') || ''; } catch (e) {}
     mpName.addEventListener('keydown', e => e.stopPropagation());
@@ -16087,6 +16863,253 @@ const NET = (() => {
     if (mpName && mpName.value.trim()) { try { localStorage.setItem('elkName', n); } catch (e) {} }
     NET.start(n || 'Anonym älg');
   }
+
+  function bumpChatFade() {
+    if (!mpChat) return;
+    mpChat.classList.remove('idle');
+    clearTimeout(mpChatFadeT);
+    mpChatFadeT = setTimeout(() => {
+      if (!chatOpen && mpChat) mpChat.classList.add('idle');
+    }, 8000);
+  }
+  function syncMuteButtons(playerId) {
+    if (!mpChatLog) return;
+    const mutedNow = NET.isPlayerMuted(playerId);
+    const btns = mpChatLog.querySelectorAll('button.mp-mute[data-pid="' + playerId + '"]');
+    for (const b of btns) b.textContent = mutedNow ? 'Avtysta' : 'Tysta';
+  }
+  function toggleMutePlayer(playerId, name) {
+    if (!playerId) return;
+    const next = !NET.isPlayerMuted(playerId);
+    NET.mutePlayer(playerId, next);
+    syncMuteButtons(playerId);
+    appendChatMsg(null, next
+      ? ('Du tystade ' + name + ' (chatt och röst).')
+      : ('Du avtystade ' + name + '.'), 'sys');
+  }
+  function appendChatMsg(who, text, kind, senderId) {
+    if (!mpChatLog || !text) return;
+    const row = document.createElement('div');
+    row.className = 'mp-msg' + (kind ? ' ' + kind : '');
+    if (who) {
+      const sp = document.createElement('span');
+      sp.className = 'mp-who';
+      sp.textContent = who + ':';
+      row.appendChild(sp);
+      row.appendChild(document.createTextNode(text));
+      if (senderId && kind !== 'self') {
+        const mb = document.createElement('button');
+        mb.type = 'button';
+        mb.className = 'mp-mute';
+        mb.dataset.pid = String(senderId);
+        mb.textContent = NET.isPlayerMuted(senderId) ? 'Avtysta' : 'Tysta';
+        mb.title = 'Tysta eller avtysta spelarens chatt och röst';
+        mb.addEventListener('pointerdown', e => e.stopPropagation());
+        mb.addEventListener('mousedown', e => e.preventDefault());
+        mb.addEventListener('click', e => { e.stopPropagation(); toggleMutePlayer(senderId, who); });
+        row.appendChild(mb);
+      }
+    } else {
+      row.textContent = text;
+    }
+    mpChatLog.appendChild(row);
+    while (mpChatLog.children.length > 30) mpChatLog.removeChild(mpChatLog.firstChild);
+    mpChatLog.scrollTop = mpChatLog.scrollHeight;
+    bumpChatFade();
+  }
+  function openChat(syncFocus) {
+    if (!NET.supportsChat || !started || paused || ended || chatOpen || !mpChat || !mpChatIn) return;
+    chatHadLock = isLocked;
+    chatOpen = true;
+    clearKeys();
+    joy = null; jx = jz = 0; drag = null;
+    if (jb) jb.style.display = 'none';
+    if (document.pointerLockElement === cv && document.exitPointerLock) {
+      try { document.exitPointerLock(); } catch (e) {}
+    }
+    mpChatIn.placeholder = isTouch ? 'Skriv till andra älgar…' : 'Skriv till andra älgar… (Esc stänger)';
+    mpChat.classList.add('open');
+    mpChat.classList.remove('idle');
+    clearTimeout(mpChatFadeT);
+    // Focus synchronously inside the tap/key gesture so mobile Safari opens the virtual keyboard.
+    if (syncFocus) mpChatIn.focus();
+    else setTimeout(() => { if (chatOpen && mpChatIn) mpChatIn.focus(); }, 0);
+  }
+  function closeChat(relock) {
+    if (!chatOpen) return;
+    const shouldRelock = relock && chatHadLock && !isTouch && !paused && !ended;
+    chatOpen = false;
+    chatHadLock = false;
+    if (mpChat) mpChat.classList.remove('open');
+    if (mpChatIn) mpChatIn.blur();
+    bumpChatFade();
+    if (shouldRelock && cv.requestPointerLock) {
+      try {
+        const p = cv.requestPointerLock();
+        if (p && p.catch) p.catch(() => {});
+      } catch (e) {}
+    }
+  }
+  function renderVoiceUi(st) {
+    if (!mpVoiceBtn) return;
+    if (!st.supported) {
+      mpVoiceBtn.textContent = 'Röst (beta): Stöds ej';
+      mpVoiceBtn.classList.remove('on', 'muted', 'speaking');
+      if (mpVoiceLeave) mpVoiceLeave.classList.remove('on');
+      if (mpVoicePauseBtn) mpVoicePauseBtn.textContent = 'Röstchatt stöds ej';
+      return;
+    }
+    if (st.joining) {
+      mpVoiceBtn.textContent = 'Röst (beta): Startar…';
+      mpVoiceBtn.classList.remove('on', 'muted', 'speaking');
+      if (mpVoiceLeave) mpVoiceLeave.classList.remove('on');
+      if (mpVoicePauseBtn) mpVoicePauseBtn.textContent = 'Startar röstchatt…';
+      return;
+    }
+    if (!st.active) {
+      mpVoiceBtn.textContent = 'Röst (beta): Av';
+      mpVoiceBtn.classList.remove('on', 'muted', 'speaking');
+      if (mpVoiceLeave) mpVoiceLeave.classList.remove('on');
+      if (mpVoicePauseBtn) mpVoicePauseBtn.textContent = 'Gå med i röstchatt';
+    } else if (st.muted) {
+      mpVoiceBtn.textContent = 'Röst (beta): Mikrofon av';
+      mpVoiceBtn.classList.remove('on', 'speaking');
+      mpVoiceBtn.classList.add('muted');
+      if (mpVoiceLeave) mpVoiceLeave.classList.add('on');
+      if (mpVoicePauseBtn) mpVoicePauseBtn.textContent = 'Lämna röstchatten';
+    } else {
+      const cnt = st.connectedCount || st.peerCount || 0;
+      mpVoiceBtn.textContent = cnt > 0 ? 'Röst (beta): På (' + cnt + ')' : 'Röst (beta): På';
+      mpVoiceBtn.classList.add('on');
+      mpVoiceBtn.classList.remove('muted');
+      mpVoiceBtn.classList.toggle('speaking', !!st.speaking);
+      if (mpVoiceLeave) mpVoiceLeave.classList.add('on');
+      if (mpVoicePauseBtn) mpVoicePauseBtn.textContent = 'Lämna röstchatten';
+    }
+  }
+  function toggleVoiceAction() {
+    if (!NET.supportsChat || typeof VOICE === 'undefined') return;
+    AUDIO.init();
+    if (!VOICE.active) {
+      // Release pointer lock before requesting microphone permission so the browser prompt is clickable.
+      if (!isTouch && document.pointerLockElement === cv && document.exitPointerLock) {
+        voicePrompting = true;
+        try { document.exitPointerLock(); } catch (e) {}
+      }
+      VOICE.join().then(res => {
+        voicePrompting = false;
+        if (!res || !res.ok) {
+          say((res && res.reason) || 'Kunde inte starta röstchatten.', 3200);
+        } else {
+          say(isTouch
+            ? 'Röstchatt (beta) på! Hörs inom 85 m via servern. Hörlurar rekommenderas.'
+            : 'Röstchatt (beta) på! Hörs inom 85 m via servern (tryck V för mikrofon av). Hörlurar rekommenderas.', 3400);
+          appendChatMsg(null, 'Du gick med i röstchatten (beta, hörs inom 85 m via servern). Hörlurar rekommenderas mot eko.', 'sys');
+        }
+      });
+    } else {
+      VOICE.toggleMute();
+      say(VOICE.muted ? 'Mikrofon av.' : 'Mikrofon på.', 1400);
+    }
+  }
+  function leaveVoiceAction() {
+    if (typeof VOICE !== 'undefined' && (VOICE.active || VOICE.joining)) {
+      VOICE.leave();
+      say('Röstchatten är avstängd.', 1800);
+      appendChatMsg(null, 'Du lämnade röstchatten.', 'sys');
+    }
+  }
+  function syncMpOnlineUi(online) {
+    const socialOn = online && NET.supportsChat;
+    if (mpControls) mpControls.classList.toggle('on', socialOn);
+    if (mpChat) mpChat.classList.toggle('on', socialOn);
+    if (mpKeys) mpKeys.style.display = socialOn ? '' : 'none';
+    if (mpVoicePauseRow) mpVoicePauseRow.style.display = socialOn ? '' : 'none';
+    if (!socialOn) {
+      voicePrompting = false;
+      if (chatOpen) closeChat(false);
+      mpWelcomeShown = false;
+    } else if (!mpWelcomeShown) {
+      mpWelcomeShown = true;
+      appendChatMsg(null, isTouch
+        ? 'Ansluten till Bolmsö! Tryck Chatt eller Röst (beta).'
+        : 'Ansluten till Bolmsö! Tryck T för chatt eller V för röstchatt (beta).', 'sys');
+    }
+    if (!online && mpPill) { mpPill.style.display = 'none'; mpPillTxt = ''; }
+  }
+
+  if (mpChatForm && mpChatIn) {
+    mpChatForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const txt = mpChatIn.value.trim();
+      if (txt) {
+        if (!NET.sendChat(txt)) {
+          say('Kunde inte skicka – inte ansluten till servern.', 2400);
+          return;
+        }
+      }
+      mpChatIn.value = '';
+      closeChat(true);
+    });
+    mpChatIn.addEventListener('keydown', e => {
+      if (e.code === 'Escape') { e.preventDefault(); closeChat(false); }
+      e.stopPropagation();
+    });
+    mpChatIn.addEventListener('keyup', e => e.stopPropagation());
+    mpChatIn.addEventListener('pointerdown', e => e.stopPropagation());
+    mpChatIn.addEventListener('mousedown', e => e.stopPropagation());
+  }
+  // Close chat when tapping/clicking anywhere outside the chat box (safe on iOS Safari where tapping Skicka/Tysta blurs the input without focusing the button).
+  document.addEventListener('pointerdown', e => {
+    if (!chatOpen) return;
+    const t = e.target;
+    if (mpChat && mpChat.contains(t)) return;
+    if (mpChatBtn && mpChatBtn.contains(t)) return;
+    closeChat(false);
+  }, true);
+  if (mpChat) {
+    mpChat.addEventListener('pointerdown', e => { if (chatOpen) e.stopPropagation(); });
+    mpChat.addEventListener('mousedown', e => { if (chatOpen) e.stopPropagation(); });
+  }
+  if (mpChatBtn) {
+    mpChatBtn.addEventListener('pointerdown', e => e.stopPropagation());
+    mpChatBtn.addEventListener('mousedown', e => e.stopPropagation());
+    mpChatBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (chatOpen) closeChat(false);
+      else openChat(true);
+    });
+  }
+  if (mpVoiceBtn) {
+    mpVoiceBtn.addEventListener('pointerdown', e => e.stopPropagation());
+    mpVoiceBtn.addEventListener('mousedown', e => e.stopPropagation());
+    mpVoiceBtn.addEventListener('click', e => { e.stopPropagation(); toggleVoiceAction(); });
+  }
+  if (mpVoiceLeave) {
+    mpVoiceLeave.addEventListener('pointerdown', e => e.stopPropagation());
+    mpVoiceLeave.addEventListener('mousedown', e => e.stopPropagation());
+    mpVoiceLeave.addEventListener('click', e => { e.stopPropagation(); leaveVoiceAction(); });
+  }
+  if (mpVoicePauseBtn) {
+    mpVoicePauseBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (typeof VOICE !== 'undefined' && (VOICE.active || VOICE.joining)) leaveVoiceAction();
+      else toggleVoiceAction();
+    });
+  }
+
+  NET.on('status', syncMpOnlineUi);
+  NET.on('chat', m => appendChatMsg(m.name, m.text, m.self ? 'self' : '', m.n));
+  NET.on('chat_err', code => {
+    say(code === 'rate' ? 'Skriv lite lugnare i chatten.' : 'Meddelandet kunde inte skickas.', 2200);
+  });
+  NET.on('join', (n, o) => appendChatMsg(null, ((o && o.name) || 'En älg') + ' anslöt till Bolmsö.', 'sys'));
+  NET.on('leave', (n, o) => appendChatMsg(null, ((o && o.name) || 'En älg') + ' lämnade Bolmsö.', 'sys'));
+  if (typeof VOICE !== 'undefined') {
+    VOICE.onState(renderVoiceUi);
+    VOICE.onNotice(msg => say(msg, 3200));
+    renderVoiceUi({ supported: VOICE.supported, active: VOICE.active, joining: VOICE.joining, muted: VOICE.muted, speaking: VOICE.speaking, peerCount: VOICE.peerCount, connectedCount: VOICE.connectedCount });
+  }
   NET.on('event', (k, o) => {
     const s = o.st;
     if (!s || s.away || k !== 'bellow') return;
@@ -16094,17 +17117,18 @@ const NET = (() => {
     if (d < 90) AUDIO.bellow();
     if (d < 250) ENG.particles.burst(s.x + Math.sin(s.h) * 1.9, s.y + 2.3, s.z + Math.cos(s.h) * 1.9, 8, [0.92, 0.96, 1.0], 2.5, 0.14, 0.5, -1);
   });
-  let mpPillTxt = '';
   function netTick(dt) {
+    const away = !started || ended || (SBX && SBX.active) || (BDX && BDX.active && !BDX.onTerrace) || (RACEX && RACEX.active);
     if (started && !ended) {
-      const away = (SBX && SBX.active) || (BDX && BDX.active && !BDX.onTerrace) || (RACEX && RACEX.active);
       const seat = !!(elk.drivePose && BARNX && BARNX.aboard);
       NET.send(elk, (elk.swim ? NET.F_SWIM : 0) | (elk.wasAirborne ? NET.F_AIR : 0) | (seat ? NET.F_DRIVE | NET.F_SEAT : 0) | (away ? NET.F_AWAY : 0));
       if (away) NET.placeTags(null, null, 0, 0, true);
     }
     NET.update(dt);
+    if (typeof VOICE !== 'undefined') VOICE.update(elk, camYaw, away);
     if (mpPill) {
-      const c = NET.count, t = c > 1 ? c + ' älgar online' : '';
+      const c = NET.count;
+      const t = NET.online ? (c === 1 ? '1 älg online' : c + ' älgar online') : '';
       if (t !== mpPillTxt) { mpPillTxt = t; mpPill.textContent = t; mpPill.style.display = t ? '' : 'none'; }
     }
   }

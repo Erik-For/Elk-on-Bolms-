@@ -1,4 +1,5 @@
-// Multiplayer: other players' elks on the same island, with their names floating above them.
+// Multiplayer: other players' elks on the same island, with their names floating above them,
+// plus live text chat and server-relayed binary frames for experimental proximity voice chat.
 //
 // Each browser runs its own world (police, wolves, apples, smashed things all stay local) and only shares
 // its own elk: position, heading, speed, stride phase and a few flags, 10 times a second, through the small
@@ -23,10 +24,16 @@ const NET = (() => {
   } catch (e) {}
 
   let ws = null, me = 0, open = false, wanted = false, retryMs = 3000, retryT = null, lastSend = 0, lastSent = null;
-  let myName = 'Älg';
-  const others = new Map();      // n -> { name, buf: [{t, x, y, z, h, sp, ph, f}], st, tag, ramT, inst }
-  const listeners = { event: [] };
+  let myName = 'Älg', hasChatVoice = false;
+  const others = new Map();      // n -> { name, buf, st, tag, ramT, inst, skinT, voice, speaking }
+  const mutedPlayers = new Set(); // locally muted player ids (blocks both chat and voice)
+  const listeners = { event: [], chat: [], chat_err: [], status: [], join: [], leave: [], voice: [], voice_data: [], mute: [] };
   const clock = () => performance.now() / 1000;
+  function emit(k, ...args) {
+    (listeners[k] || []).forEach(fn => {
+      try { fn(...args); } catch (e) { console.warn('[NET]', k, e); }
+    });
+  }
 
   // ---- name tags: one HTML label per other elk, positioned over its head each frame ----
   let layer = null;
@@ -54,11 +61,35 @@ const NET = (() => {
     return u;
   }
 
+  function handleBinaryVoice(buf) {
+    const bytes = buf instanceof Uint8Array
+      ? buf
+      : (ArrayBuffer.isView(buf) ? new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength) : new Uint8Array(buf));
+    if (bytes.length < 12 || bytes[0] !== 0x56) return;
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const from = dv.getUint32(1, true);
+    if (!from || from === me || mutedPlayers.has(from)) return;
+    emit('voice_data', from, bytes);
+  }
+
   function connect() {
     if (!url || ws) return;
     try { ws = new WebSocket(wsUrl()); } catch (e) { ws = null; retry(); return; }
-    ws.onopen = () => { open = true; retryMs = 3000; ws.send(JSON.stringify({ t: 'hello', name: myName })); };
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = () => {
+      open = true;
+      retryMs = 3000;
+      ws.send(JSON.stringify({ t: 'hello', name: myName }));
+    };
     ws.onmessage = ev => {
+      if (typeof ev.data !== 'string') {
+        if (ev.data instanceof ArrayBuffer || ArrayBuffer.isView(ev.data)) {
+          handleBinaryVoice(ev.data);
+        } else if (typeof Blob !== 'undefined' && ev.data instanceof Blob && ev.data.arrayBuffer) {
+          ev.data.arrayBuffer().then(handleBinaryVoice).catch(() => {});
+        }
+        return;
+      }
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.t === 's') {
         const t = clock();
@@ -70,17 +101,45 @@ const NET = (() => {
         }
       } else if (m.t === 'welcome') {
         me = m.you;
-        for (const [n, name] of m.players) addOther(n, name);
-      } else if (m.t === 'join') addOther(m.n, m.name);
-      else if (m.t === 'leave') removeOther(m.n);
-      else if (m.t === 'e') {
+        hasChatVoice = Array.isArray(m.voice);
+        const vSet = new Set(hasChatVoice ? m.voice : []);
+        for (const [n, name] of m.players) addOther(n, name, vSet.has(n));
+        emit('status', true);
+      } else if (m.t === 'join') {
+        const o = addOther(m.n, m.name, false);
+        if (o) emit('join', m.n, o);
+      } else if (m.t === 'leave') {
+        const o = others.get(m.n);
+        mutedPlayers.delete(m.n);
+        removeOther(m.n);
+        if (o) emit('leave', m.n, o);
+      } else if (m.t === 'e') {
         const o = others.get(m.n);
         if (!o) return;
         if (m.k === 'ram') o.ramT = 0.36;
-        listeners.event.forEach(fn => fn(m.k, o));
+        emit('event', m.k, o);
+      } else if (m.t === 'chat') {
+        if (typeof m.text !== 'string' || !m.text) return;
+        if (m.n !== me && mutedPlayers.has(m.n)) return;
+        emit('chat', { n: m.n, name: String(m.name || 'Älg'), text: m.text, self: m.n === me });
+      } else if (m.t === 'chat_err') {
+        emit('chat_err', String(m.code || 'err'));
+      } else if (m.t === 'voice') {
+        const o = others.get(m.n);
+        if (!o) return;
+        o.voice = !!m.on;
+        if (!o.voice) o.speaking = false;
+        emit('voice', m.n, o.voice, o);
       }
     };
-    ws.onclose = () => { ws = null; open = false; me = 0; for (const n of [...others.keys()]) removeOther(n); retry(); };
+    ws.onclose = () => {
+      const wasOnline = me !== 0;
+      ws = null; open = false; me = 0; hasChatVoice = false;
+      mutedPlayers.clear();
+      for (const n of [...others.keys()]) removeOther(n);
+      if (wasOnline) emit('status', false);
+      retry();
+    };
     ws.onerror = () => { try { ws && ws.close(); } catch (e) {} };
   }
   function retry() {
@@ -88,10 +147,12 @@ const NET = (() => {
     retryT = setTimeout(() => { retryT = null; connect(); }, retryMs);
     retryMs = Math.min(60000, retryMs * 1.6);
   }
-  function addOther(n, name) {
-    if (n === me) return;
+  function addOther(n, name, voiceOn = false) {
+    if (n === me) return null;
     removeOther(n);
-    others.set(n, { name, buf: [], st: null, tag: makeTag(name), ramT: 0, inst: null, skinT: -1 });
+    const o = { name, buf: [], st: null, tag: makeTag(name), tagTxt: name, ramT: 0, inst: null, skinT: -1, voice: !!voiceOn, speaking: false };
+    others.set(n, o);
+    return o;
   }
   function removeOther(n) {
     const o = others.get(n);
@@ -133,6 +194,30 @@ const NET = (() => {
     ws.send(JSON.stringify(s));
   }
   function event(k) { if (open && ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'e', k })); }
+  function sendChat(text) {
+    const clean = [...String(text || '').trim()].slice(0, 140).join('');
+    if (!clean || !open || !ws || ws.readyState !== 1) return false;
+    ws.send(JSON.stringify({ t: 'chat', text: clean }));
+    return true;
+  }
+  function setVoice(on) {
+    if (open && ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'voice', on: !!on }));
+  }
+  function sendVoiceFrame(bytes) {
+    if (!open || !ws || ws.readyState !== 1) return false;
+    if (typeof ws.bufferedAmount === 'number' && ws.bufferedAmount > 16384) return false;
+    ws.send(bytes);
+    return true;
+  }
+  function mutePlayer(id, on) {
+    if (!id || id === me) return;
+    if (on) mutedPlayers.add(id);
+    else mutedPlayers.delete(id);
+    const o = others.get(id);
+    if (o && on) o.speaking = false;
+    emit('mute', id, !!on);
+  }
+  function isPlayerMuted(id) { return mutedPlayers.has(id); }
 
   const lerp = (a, b, u) => a + (b - a) * u;
   function lerpAng(a, b, u) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * u; }
@@ -169,7 +254,7 @@ const NET = (() => {
 
   // Moves the name tags over the elks' heads. vp = the camera's view-projection matrix (column-major).
   function placeTags(vp, eye, w, h, hidden) {
-    for (const o of others.values()) {
+    for (const [id, o] of others) {
       const s = o.st, d = o.tag;
       if (!d) continue;
       if (!s || s.away || hidden || !vp) { d.style.display = 'none'; continue; }
@@ -180,6 +265,8 @@ const NET = (() => {
       const sx = ((vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / cw * 0.5 + 0.5) * w;
       const sy = (0.5 - (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / cw * 0.5) * h;
       if (sx < -200 || sx > w + 200 || sy < -60 || sy > h + 60) { d.style.display = 'none'; continue; }
+      const wantTxt = mutedPlayers.has(id) ? ('🔇 ' + o.name) : (o.speaking ? ('🔊 ' + o.name) : o.name);
+      if (o.tagTxt !== wantTxt) { o.tagTxt = wantTxt; d.textContent = wantTxt; }
       const k = Math.max(0.55, Math.min(1.1, 22 / Math.max(1, dist)));
       d.style.display = 'block';
       d.style.opacity = dist > TAG_RANGE * 0.75 ? String((TAG_RANGE - dist) / (TAG_RANGE * 0.25)) : '1';
@@ -189,11 +276,13 @@ const NET = (() => {
 
   return {
     get enabled() { return !!url; },
-    get online() { return open; },
-    get count() { return open ? others.size + 1 : 0; },
+    get online() { return open && me !== 0; },
+    get supportsChat() { return open && me !== 0 && hasChatVoice; },
+    get me() { return me; },
+    get count() { return open && me !== 0 ? others.size + 1 : 0; },
     others,
     F_SWIM, F_AIR, F_DRIVE, F_SEAT, F_AWAY,
-    start, peek, send, event, update, placeTags,
+    start, peek, send, event, sendChat, setVoice, sendVoiceFrame, mutePlayer, isPlayerMuted, update, placeTags,
     on(k, fn) { (listeners[k] = listeners[k] || []).push(fn); },
   };
 })();
