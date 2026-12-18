@@ -1356,7 +1356,7 @@ fl = math.hypot(fdx, fdz)
 # (drawn on across the road, its surface would float over the asphalt)
 _RANK = {"main": 4, "paved": 3, "road": 2}
 def _rank(r):
-    return _RANK.get(r["n"], 1 if r in roads else 0)   # hand-traced driveways ("t...") 1, trails 0
+    return _RANK.get(r["n"], 1 if id(r) in _road_ids else 0)   # hand-traced driveways ("t...") 1, trails 0
 def _cdist(x, z, o):
     best = 1e9
     for (x1, z1), (x2, z2) in zip(o["p"], o["p"][1:]):
@@ -1367,13 +1367,17 @@ def _cdist(x, z, o):
     return best
 _trimmed = 0
 _ALL = roads + trails
+_road_ids = {id(r) for r in roads}
+_bbox = {id(o): (min(q[0] for q in o["p"]), min(q[1] for q in o["p"]), max(q[0] for q in o["p"]), max(q[1] for q in o["p"])) for o in _ALL}
 for r in _ALL:
     for end in (0, -1):
         P = r["p"] if end == 0 else r["p"][::-1]
         if len(P) < 2:
             continue
+        ex, ez = P[0]
         hosts = [o for o in _ALL if o is not r and (_rank(o) > _rank(r) or (_rank(o) == _rank(r) and o["w"] > r["w"] + 0.5))
-                 and abs(o["p"][0][0] - P[0][0]) < 3000 and _cdist(P[0][0], P[0][1], o) < o["w"] / 2]
+                 and _bbox[id(o)][0] - 5 < ex < _bbox[id(o)][2] + 5 and _bbox[id(o)][1] - 5 < ez < _bbox[id(o)][3] + 5
+                 and _cdist(ex, ez, o) < o["w"] / 2]
         if not hosts:
             continue
         o = min(hosts, key=lambda o: _cdist(P[0][0], P[0][1], o))

@@ -633,6 +633,8 @@
       if (wd) return { y: wd.y, surf: wd.surf };
     }
     let best = null;
+    const ry2 = roadTopAt(x, z);
+    if (ry2 !== null && curY >= ry2 - 1.15) best = { y: ry2, surf: surfaceAt(x, z) };
     for (let i = 0; i < WALK_DECKS.length; i++) {
       const d = WALK_DECKS[i];
       const rx = x - d.startX, rz = z - d.startZ;
@@ -771,6 +773,49 @@
       pathHash.get(k).push(p);
     }
   }
+  // Road decks: the road mesh (models.buildRoadsGeo) is lifted 8 cm over the highest of its centre and edge ground
+  // heights, so the elk stands on that surface instead of on the terrain underneath (feet were sinking into the road).
+  // (built on first use, since deckInfoAt can run before this point of setup)
+  var roadHash = null;
+  function buildRoadHash() {
+    roadHash = new Map();
+    for (const r of (Wd.roads || [])) {
+      const paved = r.n === 'main' || r.n === 'paved', hw = r.w / 2, reach = hw + (paved ? 0.42 : 0);
+      for (let k = 0; k < r.p.length - 1; k++) {
+        const s = [r.p[k][0], r.p[k][1], r.p[k + 1][0], r.p[k + 1][1], hw, reach, paved];
+        const x0 = Math.floor((Math.min(s[0], s[2]) - reach) / 40), x1 = Math.floor((Math.max(s[0], s[2]) + reach) / 40);
+        const z0 = Math.floor((Math.min(s[1], s[3]) - reach) / 40), z1 = Math.floor((Math.max(s[1], s[3]) + reach) / 40);
+        for (let a = x0; a <= x1; a++) for (let c = z0; c <= z1; c++) {
+          const key = a + ',' + c;
+          if (!roadHash.has(key)) roadHash.set(key, []);
+          roadHash.get(key).push(s);
+        }
+      }
+    }
+  }
+  function roadTopAt(x, z) {
+    if (!roadHash) buildRoadHash();
+    const near = roadHash.get(Math.floor(x / 40) + ',' + Math.floor(z / 40));
+    if (!near) return null;
+    let best = null;
+    for (let i = 0; i < near.length; i++) {
+      const s = near[i];
+      const dx = s[2] - s[0], dz = s[3] - s[1];
+      const l = Math.hypot(dx, dz) || 1;
+      const t = Math.max(0, Math.min(l, ((x - s[0]) * dx + (z - s[1]) * dz) / l));
+      const ux = -dz / l, uz = dx / l;
+      const px = s[0] + dx / l * t, pz = s[1] + dz / l * t;
+      const lat = Math.abs((x - px) * ux + (z - pz) * uz);
+      if (Math.hypot(x - px, z - pz) > s[5]) continue;
+      const hw = s[4];
+      let y = Math.max(hAt(px + ux * hw, pz + uz * hw), hAt(px - ux * hw, pz - uz * hw), hAt(px, pz)) + 0.08;
+      if (s[6]) { if (lat > hw) y -= 0.03 * (lat - hw) / 0.42; }
+      else y += lat < hw * 0.45 ? 0.03 : 0.03 - 0.05 * Math.min(1, (lat - hw * 0.45) / (hw * 0.55));
+      if (best === null || y > best) best = y;
+    }
+    return best;
+  }
+
   function surfaceAt(x, z) {
     if (onJetty(x, z)) return 'wood';
     const h = hAt(x, z);
