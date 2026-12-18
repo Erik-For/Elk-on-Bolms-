@@ -1,3 +1,4 @@
 .lm_cache/
 __pycache__/
 .map_preview.png
+node_modules/
