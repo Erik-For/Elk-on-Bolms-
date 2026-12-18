@@ -163,6 +163,7 @@ body.touch #touch-ui{display:block}
     <div class="bar-wrap" title="Hälsa"><div class="bar-fill" id="hp-bar"></div></div>
     <div class="stam-row"><div class="bar-wrap" title="Ork"><div class="bar-fill" id="stam-bar"></div></div><span id="gait">Vila</span></div>
   </div>
+  <div id="mp-pill" style="display:none;align-self:flex-start;margin-top:4px;padding:3px 10px;border-radius:10px;background:rgba(20,28,22,.6);color:#fff;font:700 13px system-ui"></div>
   <div id="fika-pill">FIKA TURBO <span id="fika-t">14 s</span></div>
   <button id="stop" type="button">Avsluta och spara</button>
 </div>
@@ -215,6 +216,7 @@ body.touch #touch-ui{display:block}
     <li><b>Skip-Bo:</b> gå in på <b>Gärdstorp</b> och spela Skip-Bo med Alva och Jonathan vid köksbordet.</li>
     <li><b>Familjen:</b> Urban och Lisa nere vid sjön, Åsa, Oskar, Vidar och Jonathan i övre huset, Gösta och Yvonne med Elin, Alva och Erik. Säg hej! (ljusblå prickar på kartan)</li>
   </ul>
+  <div id="mp-row" style="display:none;margin:4px 0 10px"><div class="save-row" style="margin:0"><input id="mp-name" maxlength="16" placeholder="Din älgs namn (syns för andra)…" aria-label="Din älgs namn"></div><em id="mp-note" style="font-style:normal;font-size:13px;opacity:.75"></em></div>
   <button class="cta" id="go" disabled>Laddar Bolmsö…</button>
   <div class="gfx" role="group" aria-label="Grafikkvalitet"><span>Grafik</span><button id="gfxHigh" class="seg" type="button">Realistisk</button><button id="gfxLow" class="seg" type="button">Klassisk</button><em id="gfxNote"></em></div>
   <div class="gfx" role="group" aria-label="Julläge"><span>Julläge</span><button id="xmasOn" class="seg" type="button">På</button><button id="xmasOff" class="seg" type="button">Av</button><em>Vinternatt, snö och en ljusälg (J byter)</em></div>

@@ -1091,6 +1091,7 @@
     if (!started || paused || ended || elk.ramCd > 0) return;
     elk.ramT = 0.36;
     elk.ramCd = 0.62;
+    NET.event('ram');
     if (!elk.swim) elk.sp = Math.max(elk.sp, 11.5);
     const pRes = POLICE.ram(elk.x, elk.z, elk.h, elk.sp);
     const wHit = WOLVES.ramCheck(elk.x, elk.z, elk.h);
@@ -1110,6 +1111,7 @@
     if (!started || paused || ended || elk.bellowCd > 0) return;
     elk.bellowCd = 2.6;
     AUDIO.bellow();
+    NET.event('bellow');
     POLICE.bellow(elk.x, elk.z);
     WOLVES.alertNearby(elk.x, elk.z, 62);
     ENG.particles.burst(elk.x + Math.sin(elk.h) * 1.9, elk.y + 2.3, elk.z + Math.cos(elk.h) * 1.9, 8, [0.92, 0.96, 1.0], 2.5, 0.14, 0.5, -1);
@@ -1346,6 +1348,7 @@
   document.getElementById('go').addEventListener('click', () => {
     AUDIO.init();
     started = true;
+    startMultiplayer();
     if (FARMX) setTimeout(() => say('Traktorer kör förbi på stora vägen öster om Bollstad. Följ den gröna pilen på kartan och hoppa upp på hövagnen!', 5200), 7000);
     introOv.classList.remove('on');
     if (isTouch) {
@@ -1887,6 +1890,80 @@
     if (ETAIL !== undefined) SKIN.rot(P, ETAIL, 1, 0, 0, Math.sin(t * 2.3) * 0.15);
   }
 
+  // ---------- Multiplayer: other players' elks (src/net.js) ----------
+  const mpRow = document.getElementById('mp-row'), mpName = document.getElementById('mp-name'), mpNote = document.getElementById('mp-note');
+  const mpPill = document.getElementById('mp-pill');
+  if (NET.enabled && mpRow) {
+    try { mpName.value = localStorage.getItem('elkName') || ''; } catch (e) {}
+    mpName.addEventListener('keydown', e => e.stopPropagation());
+    mpName.addEventListener('keyup', e => e.stopPropagation());
+    mpName.addEventListener('click', e => e.stopPropagation());
+    NET.peek().then(n => {
+      if (n === null) return;   // server not reachable: single player, nothing to show
+      mpRow.style.display = '';
+      mpNote.textContent = n === 0 ? 'Ingen annan älg är ute just nu.' : n === 1 ? '1 älg till är ute på Bolmsö just nu.' : n + ' älgar till är ute på Bolmsö just nu.';
+    });
+  }
+  function startMultiplayer() {
+    if (!NET.enabled) return;
+    let n = mpName ? mpName.value.trim().slice(0, 16) : '';
+    if (!n) { try { n = localStorage.getItem('elkName') || ''; } catch (e) {} }
+    if (mpName && mpName.value.trim()) { try { localStorage.setItem('elkName', n); } catch (e) {} }
+    NET.start(n || 'Anonym älg');
+  }
+  NET.on('event', (k, o) => {
+    const s = o.st;
+    if (!s || s.away || k !== 'bellow') return;
+    const d = Math.hypot(s.x - elk.x, s.z - elk.z);
+    if (d < 90) AUDIO.bellow();
+    if (d < 250) ENG.particles.burst(s.x + Math.sin(s.h) * 1.9, s.y + 2.3, s.z + Math.cos(s.h) * 1.9, 8, [0.92, 0.96, 1.0], 2.5, 0.14, 0.5, -1);
+  });
+  let mpPillTxt = '';
+  function netTick(dt) {
+    if (started && !ended) {
+      const away = (SBX && SBX.active) || (BDX && BDX.active && !BDX.onTerrace) || (RACEX && RACEX.active);
+      const seat = !!(elk.drivePose && BARNX && BARNX.aboard);
+      NET.send(elk, (elk.swim ? NET.F_SWIM : 0) | (elk.wasAirborne ? NET.F_AIR : 0) | (seat ? NET.F_DRIVE | NET.F_SEAT : 0) | (away ? NET.F_AWAY : 0));
+      if (away) NET.placeTags(null, null, 0, 0, true);
+    }
+    NET.update(dt);
+    if (mpPill) {
+      const c = NET.count, t = c > 1 ? c + ' älgar online' : '';
+      if (t !== mpPillTxt) { mpPillTxt = t; mpPill.textContent = t; mpPill.style.display = t ? '' : 'none'; }
+    }
+  }
+  const MP_MAX_DRAWN = 15;
+  function drawOtherElks(tgt) {
+    if (!NET.others.size) return;
+    const list = [];
+    for (const o of NET.others.values()) {
+      const s = o.st;
+      if (!s || s.away) continue;
+      const d = Math.hypot(s.x - tgt[0], s.z - tgt[2]);
+      if (d < 400) list.push([d, o]);
+    }
+    if (!list.length) return;
+    list.sort((a, b) => a[0] - b[0]);
+    const now = performance.now();
+    for (let i = 0; i < Math.min(MP_MAX_DRAWN, list.length); i++) {
+      const [d, o] = list[i], s = o.st;
+      if (!o.inst) o.inst = SKIN.instance(ELKR, null);
+      // Far elks are re-posed less often; it doesn't show at a distance
+      if (now - o.skinT > (d < 60 ? 30 : 90)) { poseElk(s); SKIN.skin(o.inst, ELKP); o.skinT = now; }
+      let M;
+      if (s.seat) M = M4.ch(M4.T(s.x, s.y, s.z), M4.RY(s.h), M4.RX(-0.62), M4.T(0, -1.45, 0.82), M4.S(ELK_S, ELK_S, ELK_S));
+      else {
+        const gallop = s.sp > 7.6, a = Math.min(1, s.sp / 4.5);
+        const bob = gallop ? Math.abs(Math.sin(s.ph)) * 0.13 : Math.sin(s.ph * 2) * 0.03 * a;
+        const lunge = s.ramT > 0 ? Math.sin((s.ramT / 0.36) * Math.PI) : 0;
+        const pitch = (gallop ? Math.sin(s.ph) * 0.05 : 0) + lunge * 0.12;
+        M = M4.ch(M4.T(s.x, s.y + bob, s.z), M4.RY(s.h), M4.RX(pitch), M4.S(ELK_S, ELK_S, ELK_S));
+      }
+      drawElkMesh(M, o.inst);
+    }
+    elkSkinT = -1;   // ELKP was reused for the others: re-pose the player's own elk next frame
+  }
+
   function drawElk() {
     const now = performance.now();
     const dbg = window.__elkDbg;   // test hook: {sp, ph, swim, air, idle} freezes the pose for screenshots
@@ -1969,14 +2046,14 @@
     }
   }
   // Draw the elk mesh with model matrix M: the normal textured moose, or the Christmas light sculpture
-  function drawElkMesh(M) {
-    if (!ENG.xmas) { ENG.bindModelTex(elkTex || SKIN.whiteTex()); ENG.draw(ELKI.ms, M, 6); return; }
+  function drawElkMesh(M, I = ELKI) {
+    if (!ENG.xmas) { ENG.bindModelTex(elkTex || SKIN.whiteTex()); ENG.draw(I.ms, M, 6); return; }
     if (!XM) xmasInit();
-    const src = ELKI.buf, dst = XM.buf, n = ELKR.nI;
+    const src = I.buf, dst = XM.buf, n = ELKR.nI;
     for (let k = 0; k < n; k++) { const o = k * 11; for (let c = 0; c < 6; c++) dst[o + c] = src[o + c]; }
     ENG.updateMesh(XM.ms, dst, n);
     ENG.setCull(false); ENG.draw(XM.ms, M, 8); ENG.setCull(true);
-    const sp = ELKI.sp, L = XM.led, sc = Math.cbrt(Math.abs(M[0] * (M[5] * M[10] - M[6] * M[9]) - M[4] * (M[1] * M[10] - M[2] * M[9]) + M[8] * (M[1] * M[6] - M[2] * M[5])));
+    const sp = I.sp, L = XM.led, sc = Math.cbrt(Math.abs(M[0] * (M[5] * M[10] - M[6] * M[9]) - M[4] * (M[1] * M[10] - M[2] * M[9]) + M[8] * (M[1] * M[6] - M[2] * M[5])));
     const rad = 0.024 * sc / ELK_S * 1.55;
     for (let i = 0; i < XM.N; i++) {
       const a = L[i * 5] * 3, b = L[i * 5 + 1] * 3, c = L[i * 5 + 2] * 3, u = L[i * 5 + 3], w = L[i * 5 + 4], t = 1 - u - w;
@@ -2200,6 +2277,24 @@
       mx.stroke();
     }
 
+    // Other players' elks (white dots with a dark ring; names on the big map)
+    for (const o of NET.others.values()) {
+      const s = o.st;
+      if (!s || s.away) continue;
+      const [ox2, oy2] = P(s.x, s.z);
+      mx.fillStyle = '#ffffff';
+      mx.strokeStyle = '#3a1d5c';
+      mx.lineWidth = 2;
+      mx.beginPath();
+      mx.arc(ox2, oy2, mmBig ? 5 : 3.8, 0, 7);
+      mx.fill();
+      mx.stroke();
+      if (mmBig) {
+        mx.font = '600 12px system-ui'; mx.lineWidth = 3; mx.strokeStyle = '#000a'; mx.strokeText(o.name, ox2 + 7, oy2 + 4);
+        mx.fillStyle = '#fff'; mx.fillText(o.name, ox2 + 7, oy2 + 4);
+      }
+    }
+
     // Untaxed villagers on radar (warm amber dots — rob them for +2 apples & Fika Turbo!)
     const pe = POLICE.getMinimapEntities();
     if (pe.villagers) {
@@ -2341,6 +2436,7 @@
     const dt = (rawDt > 0 && rawDt < 0.5) ? Math.min(0.05, rawDt) : 0.016;
     if (!paused) T += dt;
     fpsA = fpsA * 0.95 + 0.05 / Math.max(0.004, dt);
+    netTick(dt);
     if (SBX && SBX.active) { requestAnimationFrame(frame); return; }   // the card table covers the screen; the world waits
     if (BDX && BDX.active && !BDX.onTerrace) {   // inside Urban's bird room
       if (ROOMX && ROOMX.active) { const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5); ROOMX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T); }
@@ -2537,6 +2633,7 @@
       if (FAMX) FAMX.draw(tgt, true);
       if (SVX) SVX.draw(tgt, true);
       drawElk();
+      drawOtherElks(tgt);
       WOLVES.draw(ENG, T);
       POLICE.draw(ENG, T);
       ENG.endShadow();
@@ -2650,6 +2747,7 @@
 
     // 7. Elk, Apples, Home Pin, Wolves & Police/Props/Villagers
     drawElk();
+    drawOtherElks(tgt);
 
     for (let i = 0; i < APPLES.length; i++) {
       const a = APPLES[i];
@@ -2705,6 +2803,7 @@
     ENG.setBlend(false, false, true);
     if (ENG.xmas) drawSnow(eye);
     ENG.flushGlow();
+    NET.placeTags(ENG.getVP(), eye, cv.clientWidth, cv.clientHeight, !started);
 
     drawMap(T);
     requestAnimationFrame(frame);

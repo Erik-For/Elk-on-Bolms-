@@ -236,6 +236,16 @@ These came from options the owner was offered for getting around faster without 
 - Scores are **shared between players and sessions**. Storage options were discussed and the owner chose **Supabase**; the security risks were reviewed and the owner judged the setup "secure enough".
 - **A run counts even if you only eat a few apples:** you can stop and save a partial run to get onto the scoreboard.
 
+## 7b. Multiplayer
+
+- Everyone who plays at the same time is on **one shared island**. You see the other players' elks walking, trotting, galloping, swimming and riding the tractor, with each **player's name floating above their elk**.
+- You type your elk's name on the start screen. It is the same name the high score table uses. The server trims it to 16 characters and replaces rude names with "Älg", because names must stay kind (constitution rule 8).
+- Multiplayer is **on whenever the server can be reached**. If it can't, the start screen shows nothing about it and the game is single player as before.
+- Only the elks are shared. **Apples, scores, police, wolves and smashed things stay separate for each player**, so another player can't take your apples or bring the police down on you.
+- Other elks show as white dots on the map, with their names on the big map. A note under the bars says how many elks are online. When another elk bellows nearby, you hear and see it; its antler rams show too.
+- An elk that is in a minigame (the Coronet race, Skip-Bo or the bird room) is hidden from the others until it comes back.
+- The multiplayer server is a small relay in `server/`, hosted on **Forsum Cloud**. It only passes elk positions along, 10 times a second.
+
 ## 8. Hosting
 
 - **GitHub repo:** `ghosthugger/Elk-on-Bolms-`

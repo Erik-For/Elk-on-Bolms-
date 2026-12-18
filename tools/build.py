@@ -28,6 +28,7 @@ MODULES = [
     "src/boat.js",
     "src/barn.js",
     "src/family.js",
+    "src/net.js",
     "src/game.js",
 ]
 

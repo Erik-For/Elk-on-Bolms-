@@ -1379,6 +1379,7 @@ void main() {
     gl.disable(gl.BLEND);
 
     const vp = M4.mul(M4.persp(fov, cw / ch, 0.3, 3600), M4.look(eye, tgt, [0, 1, 0]));
+    lastVP = vp;
     gl.uniformMatrix4fv(U.uVP, false, vp);
     gl.uniform3fv(U.uCam, eye);
     gl.uniform3fv(U.uFC, fogColor);
@@ -1595,7 +1596,9 @@ void main() {
     }
   };
 
+  let lastVP = null;   // the last frame's view-projection, for placing HTML labels over the 3D world
   return {
+    getVP: () => lastVP,
     init,
     mesh,
     buildInstanced,
