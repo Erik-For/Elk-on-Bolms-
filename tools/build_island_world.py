@@ -713,7 +713,11 @@ if _REAL.exists():
     _real_rng = random.Random(1815)
     _KIND_TYPE = {"h": "house", "s": "house", "e": "barn", "v": "barn", "i": "barn"}
     _n_real = 0
-    for rb in json.load(open(_REAL))["buildings"]:
+    # heights and roofs measured from the laser data (tools/lm_roofs.py), one entry per building, if available
+    _ROOFS = json.load(open(I / "roofs.json"))["roofs"] if (I / "roofs.json").exists() else []
+    _n_laser = 0
+    for _bi, rb in enumerate(json.load(open(_REAL))["buildings"]):
+        _lz = _ROOFS[_bi] if _bi < len(_ROOFS) else None
         _mr = _Poly(rb["ring"]).minimum_rotated_rectangle
         cx, cz = _mr.centroid.x, _mr.centroid.y
         if math.dist((cx, cz), (555.0, -6171.3)) < 35 or math.dist((cx, cz), (3449.6, -470.6)) < 18:
@@ -745,16 +749,26 @@ if _REAL.exists():
             h = 4.2 if typ == "barn" else 2.4
             wall = same["wall"] if same and same["type"] != "house" else _real_rng.choice(WALL_OUT)
         roof = same["roof"] if same else _real_rng.choice(ROOFS)
-        for q in parts:
+        _fam = bool(same and same.get("_fam"))
+        _laser = None if _fam or not _lz else _lz.get("parts")
+        for _pi, q in enumerate(parts):
             nb = {"p": q["p"], "w": max(2.0, q["w"]), "d": max(2.0, q["d"]), "r": round(q["r"], 3),
                   "roof": roof, "wall": wall, "h": h, "type": typ}
-            if same and same.get("_fam"):
+            m = _laser[_pi] if _laser and _pi < len(_laser) else None
+            # the family's houses keep their look (rule 3), so only the other buildings take the laser heights
+            if m and 1.6 <= m[0] <= 12 and 0 <= m[1] - m[0] <= 8:
+                nb["h"] = round(min(9.0, max(1.9, m[0] - 0.34)), 2)
+                nb["rh"] = round(max(0.25, m[1] - m[0]), 2)
+                nb["_ridge"] = q["w"] if m[2] == "w" else q["d"]   # the length of the side the ridge runs along
+                _n_laser += 1
+            if _fam:
                 nb["_fam"] = True
             if same and len(parts) == 1:
                 nb["_ref"] = same   # keep the side the house faces (front door, the start house's terrace)
             bld.append(nb)
         _n_real += 1
-    print(f"Lantmäteriet buildings: {_n_real} buildings as {len(bld)} bodies (replacing {len(_old_bld)} traced)")
+    print(f"Lantmäteriet buildings: {_n_real} buildings as {len(bld)} bodies (replacing {len(_old_bld)} traced), "
+          f"{_n_laser} bodies with laser-measured height and roof")
 
 # the shop: across the Tannåker bridge, next to Båtbaren
 d, ang, qx, qz = nearest_road_dir(batbaren[0] + 18, batbaren[1] - 14)
@@ -775,6 +789,11 @@ for o in bld:
         o["r"] = round(math.atan2(math.sin(o["r"] + math.pi / 2), math.cos(o["r"] + math.pi / 2)), 3)
     if ref is not None and math.cos(o["r"] - _long_r(ref)) < 0:
         o["r"] = round(math.atan2(math.sin(o["r"] + math.pi), math.cos(o["r"] + math.pi)), 3)
+    rl = o.pop("_ridge", None)
+    if rl is not None and abs(o["d"] - rl) < abs(o["w"] - rl):
+        # the laser shows the ridge across the long side: roofs are drawn with the ridge along w
+        o["w"], o["d"] = o["d"], o["w"]
+        o["r"] = round(math.atan2(math.sin(o["r"] + math.pi / 2), math.cos(o["r"] + math.pi / 2)), 3)
 # small hand-traced driveways ("t" roads) must not run through a building: cut them there
 def _in_any_bld(x, z, pad):
     for o in bld:
