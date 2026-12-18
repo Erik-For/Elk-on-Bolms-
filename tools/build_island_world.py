@@ -1180,6 +1180,73 @@ props = [p for p in old["props"] if in_core(p["x"], p["z"])]
 props = [dict(p, x=round(p["x"] + shift(p["x"], p["z"])[0], 1), z=round(p["z"] + shift(p["x"], p["z"])[1], 1)) for p in props]
 # the owner: around houses 2 and 10 (Gärdstorp) there should be no other cars than the family's own three
 props = [p for p in props if not (p["t"] == "car" and min(math.dist((p["x"], p["z"]), W2(6.6, -1.2)), math.dist((p["x"], p["z"]), W2(265.2, 212.7))) < 250)]
+# Nothing stands on a road: a prop the road runs over (after the roads and buildings got their real places) is
+# moved straight out to beside the road, mailboxes and signs right at the verge, the rest a little further off.
+_PROP_CLEAR = {"mailbox": 0.5, "sign": 0.7, "fence": 0.6}
+def _road_edge(x, z):
+    """(distance from the nearest road's edge, negative on the road; unit vector away from that road)"""
+    best = (1e9, 0.0, 0.0)
+    for r in roads:
+        hw = r["w"] / 2
+        for (x1, z1), (x2, z2) in zip(r["p"], r["p"][1:]):
+            if min(x1, x2) - 30 > x or max(x1, x2) + 30 < x or min(z1, z2) - 30 > z or max(z1, z2) + 30 < z:
+                continue
+            vx, vz = x2 - x1, z2 - z1
+            L2 = vx * vx + vz * vz or 1
+            t = max(0, min(1, ((x - x1) * vx + (z - z1) * vz) / L2))
+            qx, qz = x1 + t * vx, z1 + t * vz
+            d = math.hypot(x - qx, z - qz)
+            if d - hw < best[0]:
+                if d > 0.05:
+                    nx, nz = (x - qx) / d, (z - qz) / d
+                else:
+                    L = math.sqrt(L2); nx, nz = -vz / L, vx / L
+                best = (d - hw, nx, nz)
+    return best
+def _bld_out(x, z, pad):
+    """If (x, z) is inside a building (plus pad), the shortest move that takes it out; else None."""
+    for b in bld:
+        if abs(b["p"][0] - x) > 40 or abs(b["p"][1] - z) > 40:
+            continue
+        c, s_ = math.cos(b["r"]), math.sin(b["r"])
+        dx, dz = x - b["p"][0], z - b["p"][1]
+        u, v = dx * c + dz * s_, -dx * s_ + dz * c
+        ou, ov = b["w"] / 2 + pad - abs(u), b["d"] / 2 + pad - abs(v)
+        if ou > 0 and ov > 0:
+            if ou < ov:
+                mu, mv = math.copysign(ou + 0.05, u or 1), 0.0
+            else:
+                mu, mv = 0.0, math.copysign(ov + 0.05, v or 1)
+            return mu * c - mv * s_, mu * s_ + mv * c
+    return None
+_moved = 0
+for p in props:
+    clear = _PROP_CLEAR.get(p["t"], 1.5)
+    x0, z0 = p["x"], p["z"]
+    for _ in range(6):
+        d, nx, nz = _road_edge(p["x"], p["z"])
+        if d < clear:
+            p["x"], p["z"] = p["x"] + nx * (clear - d + 0.05), p["z"] + nz * (clear - d + 0.05)
+            continue
+        mv = _bld_out(p["x"], p["z"], 0.6)
+        if mv is None:
+            break
+        p["x"], p["z"] = p["x"] + mv[0], p["z"] + mv[1]
+    if _bld_out(p["x"], p["z"], 0.6) or _road_edge(p["x"], p["z"])[0] < clear:
+        # wedged between a house and its wing, or between buildings: the nearest free place (at most 12 m away)
+        for r in range(1, 25):
+            for k in range(r * 6):
+                a = k / (r * 6) * 6.2832
+                x, z = x0 + math.cos(a) * r * 0.5, z0 + math.sin(a) * r * 0.5
+                if not _bld_out(x, z, 0.6) and _road_edge(x, z)[0] >= clear:
+                    p["x"], p["z"] = x, z
+                    break
+            else:
+                continue
+            break
+    p["x"], p["z"] = round(p["x"], 1), round(p["z"], 1)
+    _moved += math.dist((x0, z0), (p["x"], p["z"])) > 0.05
+print(f"props moved off roads and out of buildings: {_moved}")
 npcs = [n for n in old["npcs"] if in_core(n["x"], n["z"])]
 for n in npcs:
     _dx, _dz = shift(n["homeX"], n["homeZ"])
