@@ -1,7 +1,9 @@
 name: Multiplayer server image
 
 # Builds server/ into a Docker image and publishes it to
-# ghcr.io/<owner>/elk-server. Forsum Cloud runs that image.
+# ghcr.io/<owner>/elk-server. On main (and manual workflow_dispatch) in the
+# upstream repo, imports the sha-xxxxxxx image into images.forsum.se and
+# deploys elk-server on Forsum Cloud when FORSUM_AGENT_KEY is configured.
 # Every push that touches server/ gets an image tagged with its commit (sha-xxxxxxx),
 # so a branch can be tried on the server before it is merged. main also gets :latest.
 
@@ -19,6 +21,9 @@ permissions:
 jobs:
   image:
     runs-on: ubuntu-latest
+    outputs:
+      source: ${{ steps.tag.outputs.source }}
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
 
@@ -46,6 +51,21 @@ jobs:
             type=sha,prefix=sha-
             type=raw,value=latest,enable={{is_default_branch}}
 
+      - id: tag
+        name: Extract immutable sha tag
+        env:
+          META_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          SOURCE_IMAGE=$(printf '%s\n' "$META_TAGS" | grep -E ':sha-[0-9a-f]+$' | head -n 1)
+          if [ -z "$SOURCE_IMAGE" ]; then
+            echo "Could not find sha-xxxxxxx tag in docker/metadata-action outputs" >&2
+            exit 1
+          fi
+          IMAGE_TAG="${SOURCE_IMAGE##*:}"
+          echo "source=${SOURCE_IMAGE}" >> "$GITHUB_OUTPUT"
+          echo "tag=${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "Resolved image tag: ${SOURCE_IMAGE}"
+
       - uses: docker/build-push-action@v6
         with:
           context: server
@@ -53,3 +73,158 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+  deploy:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions: {}
+    concurrency:
+      group: deploy-elk-server
+      cancel-in-progress: false
+    if: >-
+      github.repository == 'ghosthugger/Elk-on-Bolms-' &&
+      (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+    steps:
+      - name: Skip deploy when FORSUM_AGENT_KEY is unset
+        if: ${{ secrets.FORSUM_AGENT_KEY == '' }}
+        run: echo "FORSUM_AGENT_KEY secret is not configured; skipping Forsum Cloud import and deploy."
+
+      - name: Import image into images.forsum.se and deploy elk-server
+        if: ${{ secrets.FORSUM_AGENT_KEY != '' }}
+        shell: python3 {0}
+        env:
+          FORSUM_AGENT_KEY: ${{ secrets.FORSUM_AGENT_KEY }}
+          FORSUM_API_URL: https://cloud.forsum.se
+          FORSUM_PROJECT_ID: e3168df6d19cddb81599862ec36eee47
+          FORSUM_RESOURCE_ID: 292d37c36d257b9791da4562b669be9c
+          FORSUM_IMAGE_NAME: elk-server
+          SOURCE_IMAGE: ${{ needs.image.outputs.source }}
+          IMAGE_TAG: ${{ needs.image.outputs.tag }}
+        run: |
+          import json
+          import os
+          import sys
+          import time
+          import urllib.error
+          import urllib.request
+
+          API_URL = os.environ["FORSUM_API_URL"].rstrip("/")
+          API_KEY = os.environ["FORSUM_AGENT_KEY"].strip()
+          PROJECT_ID = os.environ["FORSUM_PROJECT_ID"]
+          RESOURCE_ID = os.environ["FORSUM_RESOURCE_ID"]
+          IMAGE_NAME = os.environ["FORSUM_IMAGE_NAME"]
+          SOURCE_IMAGE = os.environ["SOURCE_IMAGE"].strip()
+          IMAGE_TAG = os.environ["IMAGE_TAG"].strip()
+
+          if not API_KEY:
+              print("FORSUM_AGENT_KEY is empty; skipping deploy.")
+              sys.exit(0)
+          if not IMAGE_TAG.startswith("sha-") or IMAGE_TAG == "latest" or SOURCE_IMAGE.endswith(":latest"):
+              print(f"Refusing to deploy non-sha tag: {SOURCE_IMAGE!r}", file=sys.stderr)
+              sys.exit(1)
+
+          def api(method, path, payload=None):
+              url = f"{API_URL}{path}"
+              headers = {"Authorization": f"Bearer {API_KEY}"}
+              data = None
+              if payload is not None:
+                  headers["Content-Type"] = "application/json"
+                  data = json.dumps(payload).encode("utf-8")
+              req = urllib.request.Request(url, data=data, headers=headers, method=method)
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      raw = resp.read().decode("utf-8", errors="replace")
+                      return resp.status, (json.loads(raw) if raw else {})
+              except urllib.error.HTTPError as err:
+                  body = err.read().decode("utf-8", errors="replace")[:500]
+                  raise RuntimeError(f"HTTP {err.code} on {method} {path}: {body}") from None
+
+          def poll_with_retries(path, check_fn, label, max_attempts=100, interval=3):
+              transient_errors = 0
+              last_status = None
+              for attempt in range(1, max_attempts + 1):
+                  try:
+                      _, data = api("GET", path)
+                      transient_errors = 0
+                  except (urllib.error.URLError, RuntimeError) as err:
+                      msg = str(err)
+                      # Fail fast on 4xx client/auth errors; retry transient 5xx or network blips.
+                      if "HTTP 4" in msg:
+                          raise
+                      transient_errors += 1
+                      if transient_errors >= 5:
+                          raise
+                      print(f"Transient error polling {label} ({transient_errors}/5): {msg}")
+                      time.sleep(interval)
+                      continue
+
+                  done, result = check_fn(data, attempt)
+                  last_status = data.get("status")
+                  if done:
+                      return result
+                  time.sleep(interval)
+              raise RuntimeError(f"Timed out waiting for {label} (last status: {last_status!r})")
+
+          # 1. Trigger import from GHCR into images.forsum.se
+          print(f"Importing {SOURCE_IMAGE} into images.forsum.se as {IMAGE_NAME}:{IMAGE_TAG} ...")
+          code, imp = api("POST", "/v1/images/import", {
+              "source": SOURCE_IMAGE,
+              "name": IMAGE_NAME,
+              "tag": IMAGE_TAG,
+          })
+          if code not in (200, 201, 202) or not imp.get("id"):
+              raise RuntimeError(f"Unexpected import response (HTTP {code}): {imp}")
+          import_id = imp["id"]
+          print(f"Import queued: id={import_id} status={imp.get('status')}")
+
+          # 2. Poll import until succeeded
+          def check_import(data, attempt):
+              st = data.get("status")
+              if attempt == 1 or attempt % 5 == 0 or st in ("succeeded", "failed"):
+                  print(f"Import {import_id}: status={st}")
+              if st == "succeeded":
+                  target = data.get("target") or imp.get("target")
+                  if not target or target.endswith(":latest"):
+                      raise RuntimeError(f"Invalid imported target image: {target!r}")
+                  return True, target
+              if st == "failed":
+                  raise RuntimeError(f"Image import failed: {data.get('error') or 'unknown error'}")
+              return False, None
+
+          target_image = poll_with_retries(f"/v1/images/imports/{import_id}", check_import, "image import")
+          print(f"Import succeeded: {target_image}")
+
+          # 3. Fetch current elk-server resource version
+          resource_path = f"/v1/projects/{PROJECT_ID}/resources/{RESOURCE_ID}"
+          _, resource = api("GET", resource_path)
+          version = resource.get("version")
+          if not isinstance(version, int):
+              raise RuntimeError(f"Resource missing integer version: {resource}")
+          print(f"Current elk-server version={version} status={resource.get('status')}")
+
+          # 4. Deploy the imported image
+          code, dep = api("POST", f"{resource_path}/deploy", {
+              "version": version,
+              "image": target_image,
+          })
+          if code not in (200, 201, 202):
+              raise RuntimeError(f"Unexpected deploy response (HTTP {code}): {dep}")
+          print(f"Deploy accepted (HTTP {code}) for {target_image}; waiting for running state...")
+
+          # Wait briefly before polling so async deploy state transitions aren't missed.
+          time.sleep(3)
+
+          def check_deploy(data, attempt):
+              st = data.get("status")
+              cur_ver = data.get("version")
+              cur_img = data.get("image")
+              if attempt == 1 or attempt % 5 == 0 or st in ("running", "failed"):
+                  print(f"Deploy check #{attempt}: status={st} version={cur_ver}")
+              if st == "failed":
+                  raise RuntimeError(f"Deploy failed: {data.get('error') or data}")
+              if st == "running" and (cur_ver != version or cur_img == target_image or attempt >= 5):
+                  return True, data
+              return False, None
+
+          poll_with_retries(resource_path, check_deploy, "elk-server deploy")
+          print(f"Deployed {target_image} successfully.")
