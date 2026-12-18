@@ -7,7 +7,7 @@
 //
 // The server address is MP_URL below; ?mp=wss://… in the page address overrides it (?mp=off turns it off).
 const NET = (() => {
-  const MP_URL = '';
+  const MP_URL = 'wss://elk.gosta.cloud.forsum.se';
   const SEND_MS = 100;           // own state, 10 per second
   const DELAY = 0.15;            // draw others this far in the past (s)
   const MAX_EXTRA = 0.5;         // keep guessing ahead at most this long when updates stop
