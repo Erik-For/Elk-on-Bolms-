@@ -42,7 +42,7 @@ Phones automatically get smaller textures and a lighter shadow map. Textures com
 - **Terrain:** Lantmäteriet Markhöjdmodell, the 1 m laser-scanned ground model. The lake bottom shelves down from the real shoreline.
 - **Ground types:** Lantmäteriet Marktäcke (forest, fields, meadows, wetland, lake).
 - **Place names:** Lantmäteriet Ortnamn, shown on the minimap.
-- **Buildings and jetties:** Lantmäteriet's building outlines and jetties for the whole island (`assets/lm/island/byggnader.json`, made by `tools/import_topografi.py` from the owner's Geotorget download). `tools/footprint.py` splits L- and T-shaped houses into a main body and wings.
+- **Buildings and jetties:** Lantmäteriet's building outlines and jetties for the whole island (`assets/lm/island/byggnader.json`, made by `tools/import_topografi.py` from the owner's Geotorget download). `tools/footprint.py` splits L- and T-shaped houses into a main body and wings. Wall and roof heights and ridge directions come from Lantmäteriet's laser point cloud, measured by `tools/lm_roofs.py` in the GitHub job (mode `roofs`) into `assets/lm/island/roofs.json`.
 - **Roads:** OpenStreetMap, with the Bollstad roads traced from a Min karta screenshot and aligned to the real buildings (`tools/warp.py`).
 - **Gameplay objects:** apples, villagers, wolves, sanctuaries and props are placed on the real ground.
 

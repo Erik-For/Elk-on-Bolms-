@@ -521,7 +521,7 @@ const MODELS = (() => {
       const plinthH = y1 - y0 + 0.95;
       const plinthTop = 0.34;
       const wallBaseY = plinthTop;
-      const rh = Math.max(1.65, b.d * 0.44);
+      const rh = b.rh != null ? b.rh : Math.max(1.65, b.d * 0.44);   // b.rh: measured from Lantmäteriet's laser data
 
       // Trim color: crisp Swedish white unless walls are already bright white
       const isWhiteWall = b.wall[0] > 0.85 && b.wall[1] > 0.85 && b.wall[2] > 0.80;
@@ -664,11 +664,13 @@ const MODELS = (() => {
         const nw = Math.max(1, Math.floor(b.w / 3.2));
         const midIdx = Math.floor(nw / 2);
         const hasPorch = b.w > 6.0;
+        // a tall house (two storeys, from the laser heights) gets a row of windows on each floor
+        const rows = b.h >= 4.6 ? [1.45, b.h - 1.35] : [b.h * 0.54];
 
         for (let k = 0; k < nw; k++) {
           const u = ((k + 0.5) / nw) * b.w - b.w / 2;
-          // Back wall window
-          addWindow(g, M4.ch(B, M4.T(u, wallBaseY + b.h * 0.54, -b.d / 2), M4.RY(PI)), 1.12, 1.26, trim);
+          // Back wall windows
+          for (const wy of rows) addWindow(g, M4.ch(B, M4.T(u, wallBaseY + wy, -b.d / 2), M4.RY(PI)), 1.12, 1.26, trim);
 
           if (hasPorch && k === midIdx) {
             // Covered Swedish front porch (farstukvist)
@@ -698,22 +700,25 @@ const MODELS = (() => {
             g.roof(prm, pd + 0.45, pw + 0.48, 0.72, b.roof);
             g.mat = -1;
             g.box(M4.mul(pm, M4.T(0, 2.24, pd + 0.22)), pw + 0.46, 0.10, 0.08, trim);
+            if (rows.length > 1) addWindow(g, M4.mul(B, M4.T(u, wallBaseY + rows[1], b.d / 2)), 1.12, 1.26, trim);
           } else {
-            addWindow(g, M4.mul(B, M4.T(u, wallBaseY + b.h * 0.54, b.d / 2)), 1.12, 1.26, trim);
+            for (const wy of rows) addWindow(g, M4.mul(B, M4.T(u, wallBaseY + wy, b.d / 2)), 1.12, 1.26, trim);
           }
         }
 
         // Side ground-floor windows & attic gable windows on the ends of houses
         for (const gx of [-1, 1]) {
           const gm = M4.ch(B, M4.T(gx * (b.w / 2), wallBaseY, 0), M4.RY(gx > 0 ? PI / 2 : -PI / 2));
-          if (b.d >= 7.0) {
-            addWindow(g, M4.mul(gm, M4.T(-b.d * 0.20, b.h * 0.54, 0)), 1.05, 1.20, trim);
-            addWindow(g, M4.mul(gm, M4.T(b.d * 0.20, b.h * 0.54, 0)), 1.05, 1.20, trim);
-          } else {
-            addWindow(g, M4.mul(gm, M4.T(0, b.h * 0.54, 0)), 1.05, 1.20, trim);
+          for (const wy of rows) {
+            if (b.d >= 7.0) {
+              addWindow(g, M4.mul(gm, M4.T(-b.d * 0.20, wy, 0)), 1.05, 1.20, trim);
+              addWindow(g, M4.mul(gm, M4.T(b.d * 0.20, wy, 0)), 1.05, 1.20, trim);
+            } else {
+              addWindow(g, M4.mul(gm, M4.T(0, wy, 0)), 1.05, 1.20, trim);
+            }
           }
-          // Small attic gable window
-          addWindow(g, M4.mul(gm, M4.T(0, b.h + rh * 0.42, 0)), 0.86, 0.92, trim);
+          // Small attic gable window (when the roof is steep enough to have an attic)
+          if (rh >= 1.4) addWindow(g, M4.mul(gm, M4.T(0, b.h + rh * 0.42, 0)), 0.86, 0.92, trim);
         }
 
         // Brick chimney with concrete/metal cap
