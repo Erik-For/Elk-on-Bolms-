@@ -14,8 +14,8 @@ RUN case "$TARGETARCH" in \
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/app/target \
+RUN --mount=type=cache,id=cargo-registry-${TARGETARCH},target=/usr/local/cargo/registry \
+    --mount=type=cache,id=cargo-target-${TARGETARCH},target=/app/target \
     TARGET=$(cat /tmp/rust-target) && \
     RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
     cargo build --release --locked --target "$TARGET" && \
