@@ -33,7 +33,8 @@ It deliberately leaves out choices made during implementation (engines, numbers,
 ### Buildings
 - Real buildings around Bollstad and the start.
 - **All the buildings on the island** come from Lantmäteriet's own building outlines (about 1,700 of them): their real positions, sizes, shapes and orientations, and whether each is a house or an outbuilding. A house with an extension (an L or T shape) is built as a main body with wings. They replaced the earlier tracing from Min karta.
-- The family's houses at Bollstad Hjärtstorp keep their colours and look (constitution rule 3); they only moved to their exact real positions. Things placed next to a house (the family's spots, props, villagers) moved with it.
+- **Heights and roofs** come from Lantmäteriet's laser scanning (Laserdata skog): each building's wall height, roof height and which way the ridge runs, measured for about 1,650 of the buildings. Tall houses get a row of windows on each floor. Where trees hide a roof, the usual roof is kept.
+- The family's houses at Bollstad Hjärtstorp keep their colours and look (constitution rule 3), including their heights and roofs; they only moved to their exact real positions. Things placed next to a house (the family's spots, props, villagers) moved with it.
 - **Jetties:** the jetties and piers from Lantmäteriet's map are in the game and can be walked on. In the bay below the start house there are three: the long pier where the rowboat is moored, a second pier just north of it, and a jetty further along the shore.
 
 ### The road from Hjärtstorp/Haga to the main road
