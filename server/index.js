@@ -36,7 +36,7 @@ const MAX_MSGS_PER_S = 30;      // gameplay state/events budget per player
 const MAX_VOICE_PER_S = 26;     // binary voice audio frame budget (50 ms frames = 20/s normal)
 const MAX_RAW_PER_S = 100;      // hard abuse cap across all message types
 const CHAT_MIN_MS = 800;        // chat rate limit per player
-const VOICE_TOGGLE_MIN_MS = 1000; // cooldown on voice presence flips
+const MAX_VOICE_TOGGLES = 4;    // burst allowance for voice on/off toggles (refills 1/s)
 const MAX_CHAT_LEN = 140;
 const VOICE_MAGIC = 0x56;       // 'V' binary voice frame tag
 const VOICE_RANGE = 95;         // server-enforced proximity forwarding radius (m)
@@ -55,9 +55,9 @@ function originOk(origin) {
 }
 
 // Names and chat messages are visible to everyone, so they must stay kind (constitution rule 8).
-const BLOCKED = ['fitt', 'kuk', 'hora', 'horung', 'jävl', 'javl', 'neger', 'bög', 'mongo', 'idiot', 'dumhuvud',
-  'skitstöv', 'pucko', 'arsel', 'hitler', 'nazi', 'cp', 'fuck', 'shit', 'cunt', 'bitch', 'whore', 'nigg', 'fag',
-  'retard', 'slut', 'rape', 'våldt', 'sieg'];
+const BLOCKED = ['fitta', 'fittor', 'fittig', 'kuk', 'hora', 'horung', 'jävl', 'javl', 'neger', 'bög', 'mongo',
+  'idiot', 'dumhuvud', 'skitstöv', 'pucko', 'arsel', 'hitler', 'nazi', 'cp', 'fuck', 'shit', 'cunt', 'bitch',
+  'whore', 'nigg', 'fag', 'retard', 'slut', 'rape', 'våldt', 'sieg'];
 const BLOCKED_SQUEEZED = BLOCKED.map(b => b.replace(/(.)\1+/gu, '$1'));
 function isBlockedWord(w) {
   const low = w.toLowerCase();
@@ -131,7 +131,7 @@ wss.on('connection', (ws, req) => {
   const p = {
     ws, name: 'Älg', st: null, seen: Date.now(), joined: false, alive: true,
     budget: MAX_MSGS_PER_S, rawBudget: MAX_RAW_PER_S, voiceBudget: MAX_VOICE_PER_S,
-    ev: 0, chatAt: 0, voiceAt: 0, voice: false,
+    voiceToggleBudget: MAX_VOICE_TOGGLES, ev: 0, chatAt: 0, voice: false,
   };
   players.set(n, p);
 
@@ -215,9 +215,10 @@ wss.on('connection', (ws, req) => {
     } else if (m.t === 'voice' && p.joined) {
       if (typeof m.on !== 'boolean') return;
       if (p.voice !== m.on) {
-        const now = Date.now();
-        if (m.on && now - p.voiceAt < VOICE_TOGGLE_MIN_MS) return;
-        p.voiceAt = now;
+        if (m.on) {
+          if (p.voiceToggleBudget < 1) return;
+          p.voiceToggleBudget--;
+        }
         p.voice = m.on;
         broadcast({ t: 'voice', n, on: m.on }, n);
       }
@@ -235,6 +236,7 @@ setInterval(() => {
     p.budget = Math.min(MAX_MSGS_PER_S, p.budget + MAX_MSGS_PER_S * TICK_MS / 1000);
     p.rawBudget = Math.min(MAX_RAW_PER_S, p.rawBudget + MAX_RAW_PER_S * TICK_MS / 1000);
     p.voiceBudget = Math.min(MAX_VOICE_PER_S, p.voiceBudget + MAX_VOICE_PER_S * TICK_MS / 1000);
+    p.voiceToggleBudget = Math.min(MAX_VOICE_TOGGLES, p.voiceToggleBudget + TICK_MS / 1000);
     if (now - p.seen > STALE_MS) { drop(n); continue; }
     if (p.joined && p.st) all.push(p.st);
   }

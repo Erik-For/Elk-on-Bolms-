@@ -62,7 +62,9 @@ const NET = (() => {
   }
 
   function handleBinaryVoice(buf) {
-    const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    const bytes = buf instanceof Uint8Array
+      ? buf
+      : (ArrayBuffer.isView(buf) ? new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength) : new Uint8Array(buf));
     if (bytes.length < 12 || bytes[0] !== 0x56) return;
     const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const from = dv.getUint32(1, true);
@@ -251,7 +253,7 @@ const NET = (() => {
 
   // Moves the name tags over the elks' heads. vp = the camera's view-projection matrix (column-major).
   function placeTags(vp, eye, w, h, hidden) {
-      for (const [id, o] of others) {
+    for (const [id, o] of others) {
       const s = o.st, d = o.tag;
       if (!d) continue;
       if (!s || s.away || hidden || !vp) { d.style.display = 'none'; continue; }

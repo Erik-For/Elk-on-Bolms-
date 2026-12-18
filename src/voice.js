@@ -245,6 +245,8 @@ const VOICE = (() => {
     const allow = canTransmit();
     if (!allow) {
       capLen = 0;
+      resPhase = 0;
+      resPrev = 0;
       vadHang = 0;
       if (localSpeaking) { localSpeaking = false; notify(); }
       return;
@@ -294,7 +296,7 @@ const VOICE = (() => {
     if (c.audioWorklet && typeof AudioWorkletNode !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) {
       try {
         if (!workletLoaded) {
-          const workletSrc = 'class ElkMic extends AudioWorkletProcessor{process(i){const ch=i[0]&&i[0][0];if(ch&&ch.length)this.port.postMessage(new Float32Array(ch));return true}}registerProcessor("elk-mic",ElkMic);';
+          const workletSrc = 'class ElkMic extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0}process(i){const ch=i[0]&&i[0][0];if(!ch||!ch.length)return true;let o=0;while(o<ch.length){const k=Math.min(ch.length-o,2048-this.n);this.b.set(ch.subarray(o,o+k),this.n);this.n+=k;o+=k;if(this.n>=2048){const out=this.b;this.b=new Float32Array(2048);this.n=0;this.port.postMessage(out,[out.buffer])}}return true}}registerProcessor("elk-mic",ElkMic);';
           const blobUrl = URL.createObjectURL(new Blob([workletSrc], { type: 'application/javascript' }));
           try {
             await c.audioWorklet.addModule(blobUrl);
@@ -359,6 +361,7 @@ const VOICE = (() => {
       const bsrc = c.createBufferSource();
       bsrc.buffer = abuf;
       bsrc.connect(s.panner || s.gain);
+      bsrc.onended = () => { try { bsrc.disconnect(); } catch (e) {} };
 
       const now = c.currentTime;
       if (!s.nextTime || s.nextTime < now + 0.01 || s.nextTime > now + 0.35) {
@@ -405,6 +408,12 @@ const VOICE = (() => {
         }
 
         const cap = await setupCapture(c, stream);
+        if (!cap.node) {
+          try { cap.src && cap.src.disconnect(); cap.zGain && cap.zGain.disconnect(); } catch (e) {}
+          stopStream(stream);
+          if (myGen === joinGen) { joining = false; joinPromise = null; notify(); }
+          return { ok: false, reason: 'Ljudinspelning stöds inte i den här webbläsaren.' };
+        }
         if (myGen !== joinGen || !NET.online) {
           try { cap.node && cap.node.disconnect(); cap.src && cap.src.disconnect(); cap.zGain && cap.zGain.disconnect(); } catch (e) {}
           stopStream(stream);
