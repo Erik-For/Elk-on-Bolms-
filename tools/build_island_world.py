@@ -1352,6 +1352,49 @@ far = {"ox": OX, "oz": OZ, "cell": FC, "gw": fgw, "gh": fgh, "hole": 360,
 # ---------------- write ----------------
 fdx, fdz = ferry_b[0] - ferry_a[0], ferry_b[1] - ferry_a[1]
 fl = math.hypot(fdx, fdz)
+# ---------------- where a path or a smaller road ends on a road, it stops at that road's edge ----------------
+# (drawn on across the road, its surface would float over the asphalt)
+_RANK = {"main": 4, "paved": 3, "road": 2}
+def _rank(r):
+    return _RANK.get(r["n"], 1 if r in roads else 0)   # hand-traced driveways ("t...") 1, trails 0
+def _cdist(x, z, o):
+    best = 1e9
+    for (x1, z1), (x2, z2) in zip(o["p"], o["p"][1:]):
+        vx, vz = x2 - x1, z2 - z1
+        L2 = vx * vx + vz * vz or 1
+        t = max(0, min(1, ((x - x1) * vx + (z - z1) * vz) / L2))
+        best = min(best, math.hypot(x - x1 - t * vx, z - z1 - t * vz))
+    return best
+_trimmed = 0
+_ALL = roads + trails
+for r in _ALL:
+    for end in (0, -1):
+        P = r["p"] if end == 0 else r["p"][::-1]
+        if len(P) < 2:
+            continue
+        hosts = [o for o in _ALL if o is not r and (_rank(o) > _rank(r) or (_rank(o) == _rank(r) and o["w"] > r["w"] + 0.5))
+                 and abs(o["p"][0][0] - P[0][0]) < 3000 and _cdist(P[0][0], P[0][1], o) < o["w"] / 2]
+        if not hosts:
+            continue
+        o = min(hosts, key=lambda o: _cdist(P[0][0], P[0][1], o))
+        edge = o["w"] / 2 - 0.1
+        # walk along the path from its end until it leaves the road
+        new = None
+        for k in range(len(P) - 1):
+            (ax, az), (bx_, bz_) = P[k], P[k + 1]
+            n = max(1, int(math.dist(P[k], P[k + 1]) / 0.25))
+            for j in range(1, n + 1):
+                x, z = ax + (bx_ - ax) * j / n, az + (bz_ - az) * j / n
+                if _cdist(x, z, o) >= edge:
+                    new = [[round(x, 2), round(z, 2)]] + P[k + 1:]
+                    break
+            if new:
+                break
+        if new and len(new) >= 2 and math.dist(new[0], new[-1]) > 1.0:
+            r["p"] = new if end == 0 else new[::-1]
+            _trimmed += 1
+print(f"path and road ends trimmed back to the edge of the road they join: {_trimmed}")
+
 # ---------------- jetties and piers (Lantmäteriet hydroanläggning, assets/lm/island/byggnader.json) ----------------
 # Each one is laid out from where the shore drops below the deck into the lake. The one off the start house,
 # where the rowboat is moored, is marked main.
