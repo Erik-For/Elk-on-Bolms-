@@ -167,7 +167,7 @@ const VOICE = (() => {
   }
 
   function canTransmit() {
-    return active && !muted && !lastAway && !isMasterMuted() && nearbyCount > 0 && typeof NET !== 'undefined' && NET.online;
+    return active && !muted && !lastAway && !isMasterMuted() && nearbyCount > 0 && typeof NET !== 'undefined' && NET.supportsChat;
   }
 
   function applyTrackEnabled(allow) {
@@ -378,7 +378,7 @@ const VOICE = (() => {
 
   function join() {
     if (!supported) return Promise.resolve({ ok: false, reason: 'Röstchatt stöds inte i den här webbläsaren.' });
-    if (typeof NET === 'undefined' || !NET.online) return Promise.resolve({ ok: false, reason: 'Du måste vara ansluten till servern för röstchatt.' });
+    if (typeof NET === 'undefined' || !NET.supportsChat) return Promise.resolve({ ok: false, reason: 'Röstchatt kräver anslutning till en uppdaterad flerspelarserver.' });
     if (active) return Promise.resolve({ ok: true });
     if (joinPromise) return joinPromise;
 

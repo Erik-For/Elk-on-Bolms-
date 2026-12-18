@@ -14053,7 +14053,7 @@ const NET = (() => {
   } catch (e) {}
 
   let ws = null, me = 0, open = false, wanted = false, retryMs = 3000, retryT = null, lastSend = 0, lastSent = null;
-  let myName = 'Älg';
+  let myName = 'Älg', hasChatVoice = false;
   const others = new Map();      // n -> { name, buf, st, tag, ramT, inst, skinT, voice, speaking }
   const mutedPlayers = new Set(); // locally muted player ids (blocks both chat and voice)
   const listeners = { event: [], chat: [], chat_err: [], status: [], join: [], leave: [], voice: [], voice_data: [], mute: [] };
@@ -14130,7 +14130,8 @@ const NET = (() => {
         }
       } else if (m.t === 'welcome') {
         me = m.you;
-        const vSet = new Set(Array.isArray(m.voice) ? m.voice : []);
+        hasChatVoice = Array.isArray(m.voice);
+        const vSet = new Set(hasChatVoice ? m.voice : []);
         for (const [n, name] of m.players) addOther(n, name, vSet.has(n));
         emit('status', true);
       } else if (m.t === 'join') {
@@ -14162,7 +14163,7 @@ const NET = (() => {
     };
     ws.onclose = () => {
       const wasOnline = me !== 0;
-      ws = null; open = false; me = 0;
+      ws = null; open = false; me = 0; hasChatVoice = false;
       mutedPlayers.clear();
       for (const n of [...others.keys()]) removeOther(n);
       if (wasOnline) emit('status', false);
@@ -14305,6 +14306,7 @@ const NET = (() => {
   return {
     get enabled() { return !!url; },
     get online() { return open && me !== 0; },
+    get supportsChat() { return open && me !== 0 && hasChatVoice; },
     get me() { return me; },
     get count() { return open && me !== 0 ? others.size + 1 : 0; },
     others,
@@ -14485,7 +14487,7 @@ const VOICE = (() => {
   }
 
   function canTransmit() {
-    return active && !muted && !lastAway && !isMasterMuted() && nearbyCount > 0 && typeof NET !== 'undefined' && NET.online;
+    return active && !muted && !lastAway && !isMasterMuted() && nearbyCount > 0 && typeof NET !== 'undefined' && NET.supportsChat;
   }
 
   function applyTrackEnabled(allow) {
@@ -14696,7 +14698,7 @@ const VOICE = (() => {
 
   function join() {
     if (!supported) return Promise.resolve({ ok: false, reason: 'Röstchatt stöds inte i den här webbläsaren.' });
-    if (typeof NET === 'undefined' || !NET.online) return Promise.resolve({ ok: false, reason: 'Du måste vara ansluten till servern för röstchatt.' });
+    if (typeof NET === 'undefined' || !NET.supportsChat) return Promise.resolve({ ok: false, reason: 'Röstchatt kräver anslutning till en uppdaterad flerspelarserver.' });
     if (active) return Promise.resolve({ ok: true });
     if (joinPromise) return joinPromise;
 
@@ -16057,7 +16059,7 @@ const VOICE = (() => {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
       return;
     }
-    if (started && !paused && !ended && NET.online && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (started && !paused && !ended && NET.supportsChat && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const onBtn = tgt && (tgt.tagName === 'BUTTON' || tgt.tagName === 'A');
       if ((e.code === 'KeyT' || (e.code === 'Enter' && !onBtn))) { e.preventDefault(); openChat(true); return; }
       if (e.code === 'KeyV' && !onBtn) { e.preventDefault(); toggleVoiceAction(); return; }
@@ -16916,7 +16918,7 @@ const VOICE = (() => {
     bumpChatFade();
   }
   function openChat(syncFocus) {
-    if (!NET.online || !started || paused || ended || chatOpen || !mpChat || !mpChatIn) return;
+    if (!NET.supportsChat || !started || paused || ended || chatOpen || !mpChat || !mpChatIn) return;
     chatHadLock = isLocked;
     chatOpen = true;
     clearKeys();
@@ -16986,7 +16988,7 @@ const VOICE = (() => {
     }
   }
   function toggleVoiceAction() {
-    if (!NET.online || typeof VOICE === 'undefined') return;
+    if (!NET.supportsChat || typeof VOICE === 'undefined') return;
     AUDIO.init();
     if (!VOICE.active) {
       // Release pointer lock before requesting microphone permission so the browser prompt is clickable.
@@ -17018,21 +17020,22 @@ const VOICE = (() => {
     }
   }
   function syncMpOnlineUi(online) {
-    if (mpControls) mpControls.classList.toggle('on', online);
-    if (mpChat) mpChat.classList.toggle('on', online);
-    if (mpKeys) mpKeys.style.display = online ? '' : 'none';
-    if (mpVoicePauseRow) mpVoicePauseRow.style.display = online ? '' : 'none';
-    if (!online) {
+    const socialOn = online && NET.supportsChat;
+    if (mpControls) mpControls.classList.toggle('on', socialOn);
+    if (mpChat) mpChat.classList.toggle('on', socialOn);
+    if (mpKeys) mpKeys.style.display = socialOn ? '' : 'none';
+    if (mpVoicePauseRow) mpVoicePauseRow.style.display = socialOn ? '' : 'none';
+    if (!socialOn) {
       voicePrompting = false;
       if (chatOpen) closeChat(false);
       mpWelcomeShown = false;
-      if (mpPill) { mpPill.style.display = 'none'; mpPillTxt = ''; }
     } else if (!mpWelcomeShown) {
       mpWelcomeShown = true;
       appendChatMsg(null, isTouch
         ? 'Ansluten till Bolmsö! Tryck Chatt eller Röst (beta).'
         : 'Ansluten till Bolmsö! Tryck T för chatt eller V för röstchatt (beta).', 'sys');
     }
+    if (!online && mpPill) { mpPill.style.display = 'none'; mpPillTxt = ''; }
   }
 
   if (mpChatForm && mpChatIn) {

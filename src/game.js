@@ -1141,7 +1141,7 @@
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
       return;
     }
-    if (started && !paused && !ended && NET.online && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (started && !paused && !ended && NET.supportsChat && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const onBtn = tgt && (tgt.tagName === 'BUTTON' || tgt.tagName === 'A');
       if ((e.code === 'KeyT' || (e.code === 'Enter' && !onBtn))) { e.preventDefault(); openChat(true); return; }
       if (e.code === 'KeyV' && !onBtn) { e.preventDefault(); toggleVoiceAction(); return; }
@@ -2000,7 +2000,7 @@
     bumpChatFade();
   }
   function openChat(syncFocus) {
-    if (!NET.online || !started || paused || ended || chatOpen || !mpChat || !mpChatIn) return;
+    if (!NET.supportsChat || !started || paused || ended || chatOpen || !mpChat || !mpChatIn) return;
     chatHadLock = isLocked;
     chatOpen = true;
     clearKeys();
@@ -2070,7 +2070,7 @@
     }
   }
   function toggleVoiceAction() {
-    if (!NET.online || typeof VOICE === 'undefined') return;
+    if (!NET.supportsChat || typeof VOICE === 'undefined') return;
     AUDIO.init();
     if (!VOICE.active) {
       // Release pointer lock before requesting microphone permission so the browser prompt is clickable.
@@ -2102,21 +2102,22 @@
     }
   }
   function syncMpOnlineUi(online) {
-    if (mpControls) mpControls.classList.toggle('on', online);
-    if (mpChat) mpChat.classList.toggle('on', online);
-    if (mpKeys) mpKeys.style.display = online ? '' : 'none';
-    if (mpVoicePauseRow) mpVoicePauseRow.style.display = online ? '' : 'none';
-    if (!online) {
+    const socialOn = online && NET.supportsChat;
+    if (mpControls) mpControls.classList.toggle('on', socialOn);
+    if (mpChat) mpChat.classList.toggle('on', socialOn);
+    if (mpKeys) mpKeys.style.display = socialOn ? '' : 'none';
+    if (mpVoicePauseRow) mpVoicePauseRow.style.display = socialOn ? '' : 'none';
+    if (!socialOn) {
       voicePrompting = false;
       if (chatOpen) closeChat(false);
       mpWelcomeShown = false;
-      if (mpPill) { mpPill.style.display = 'none'; mpPillTxt = ''; }
     } else if (!mpWelcomeShown) {
       mpWelcomeShown = true;
       appendChatMsg(null, isTouch
         ? 'Ansluten till Bolmsö! Tryck Chatt eller Röst (beta).'
         : 'Ansluten till Bolmsö! Tryck T för chatt eller V för röstchatt (beta).', 'sys');
     }
+    if (!online && mpPill) { mpPill.style.display = 'none'; mpPillTxt = ''; }
   }
 
   if (mpChatForm && mpChatIn) {

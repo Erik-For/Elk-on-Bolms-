@@ -24,7 +24,7 @@ const NET = (() => {
   } catch (e) {}
 
   let ws = null, me = 0, open = false, wanted = false, retryMs = 3000, retryT = null, lastSend = 0, lastSent = null;
-  let myName = 'Älg';
+  let myName = 'Älg', hasChatVoice = false;
   const others = new Map();      // n -> { name, buf, st, tag, ramT, inst, skinT, voice, speaking }
   const mutedPlayers = new Set(); // locally muted player ids (blocks both chat and voice)
   const listeners = { event: [], chat: [], chat_err: [], status: [], join: [], leave: [], voice: [], voice_data: [], mute: [] };
@@ -101,7 +101,8 @@ const NET = (() => {
         }
       } else if (m.t === 'welcome') {
         me = m.you;
-        const vSet = new Set(Array.isArray(m.voice) ? m.voice : []);
+        hasChatVoice = Array.isArray(m.voice);
+        const vSet = new Set(hasChatVoice ? m.voice : []);
         for (const [n, name] of m.players) addOther(n, name, vSet.has(n));
         emit('status', true);
       } else if (m.t === 'join') {
@@ -133,7 +134,7 @@ const NET = (() => {
     };
     ws.onclose = () => {
       const wasOnline = me !== 0;
-      ws = null; open = false; me = 0;
+      ws = null; open = false; me = 0; hasChatVoice = false;
       mutedPlayers.clear();
       for (const n of [...others.keys()]) removeOther(n);
       if (wasOnline) emit('status', false);
@@ -276,6 +277,7 @@ const NET = (() => {
   return {
     get enabled() { return !!url; },
     get online() { return open && me !== 0; },
+    get supportsChat() { return open && me !== 0 && hasChatVoice; },
     get me() { return me; },
     get count() { return open && me !== 0 ? others.size + 1 : 0; },
     others,
