@@ -42,7 +42,8 @@ Phones automatically get smaller textures and a lighter shadow map. Textures com
 - **Terrain:** Lantmäteriet Markhöjdmodell, the 1 m laser-scanned ground model. The lake bottom shelves down from the real shoreline.
 - **Ground types:** Lantmäteriet Marktäcke (forest, fields, meadows, wetland, lake).
 - **Place names:** Lantmäteriet Ortnamn, shown on the minimap.
-- **Roads and buildings:** traced from a Min karta screenshot, aligned to the real shoreline (96% overlap). These will be replaced by Lantmäteriet's Byggnader data once access is approved.
+- **Buildings and jetties:** Lantmäteriet's building outlines and jetties for the whole island (`assets/lm/island/byggnader.json`, made by `tools/import_topografi.py` from the owner's Geotorget download). `tools/footprint.py` splits L- and T-shaped houses into a main body and wings.
+- **Roads:** OpenStreetMap, with the Bollstad roads traced from a Min karta screenshot and aligned to the real buildings (`tools/warp.py`).
 - **Gameplay objects:** apples, villagers, wolves, sanctuaries and props are placed on the real ground.
 
 Lantmäteriet data is fetched by `.github/workflows/lantmateriet.yml` using the `LM_USER` / `LM_PASS` repository secrets. Erik's stylised island builder (`tools/build_island.py`) is unchanged and can still regenerate the old map.
@@ -57,7 +58,7 @@ Lantmäteriet data is fetched by `.github/workflows/lantmateriet.yml` using the 
 - **Landmarks:** the church at Bolmsö kyrka (northwest, by the Sunnaryd ferry), the two real Tannåker bridges, and the village shop next to Båtbaren in Tannåker.
 - **Tractors:** two drive the real roads between Bolmsö kyrka, the Tannåker shop and Bakarebo (`src/farm.js`). The elk can jump onto a hay wagon and ride along.
 - **Streaming:** `src/stream.js` builds terrain, forest and ground cover in 128 m tiles around the elk and frees tiles left behind. Buildings and roads are grouped in 512 m tiles, and a low-detail far landscape fills the view beyond.
-- **Houses outside Bollstad** are not added yet. OpenStreetMap or Lantmäteriet Byggnader can supply them later.
+- **Houses:** every building on the island, from Lantmäteriet's building outlines.
 - **Loading:** `index.html` reads `version.txt` and only re-downloads the game when it has changed.
 
 ## Contributing

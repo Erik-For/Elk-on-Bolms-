@@ -32,7 +32,9 @@ It deliberately leaves out choices made during implementation (engines, numbers,
 
 ### Buildings
 - Real buildings around Bollstad and the start.
-- **All the houses on the island** are traced from Lantmäteriet's Min karta: their positions, sizes, orientations, and house versus outbuilding. The owner asked for this after the earlier "skip for now".
+- **All the buildings on the island** come from Lantmäteriet's own building outlines (about 1,700 of them): their real positions, sizes, shapes and orientations, and whether each is a house or an outbuilding. A house with an extension (an L or T shape) is built as a main body with wings. They replaced the earlier tracing from Min karta.
+- The family's houses at Bollstad Hjärtstorp keep their colours and look (constitution rule 3); they only moved to their exact real positions. Things placed next to a house (the family's spots, props, villagers) moved with it.
+- **Jetties:** the jetties and piers from Lantmäteriet's map are in the game and can be walked on. In the bay below the start house there are three: the long pier where the rowboat is moored, a second pier just north of it, and a jetty further along the shore.
 
 ### The road from Hjärtstorp/Haga to the main road
 - **From the intersection to the main road** where the tractors pass, trees and other details should **match Google Street View as closely as possible**.
@@ -149,8 +151,9 @@ The people living around the start, as the owner described them. Their exact act
 ## 3. Map data sources
 
 - **Lantmäteriet** (the Swedish mapping agency): the owner applied for, and got, access through Geotorget. The login is kept as GitHub repository secrets. It is never pasted in chat.
-  - Available: elevation model, land cover (Marktäcke) and place names (Ortnamn).
-  - Not approved yet: buildings (Byggnader), aerial photos and other products. Re-check access when asked.
+  - Available through the GitHub job: elevation model, land cover (Marktäcke), place names (Ortnamn) and the laser point cloud (Laserdata Nedladdning, skog).
+  - Buildings and jetties: the owner downloaded the open vector data for Ljungby kommun from Geotorget; `tools/import_topografi.py` turns it into `assets/lm/island/byggnader.json`.
+  - Not available: the surface model from aerial photos (it has a fee), aerial photos and other products. Re-check access when asked.
 - **Lantmäteriet's "Min karta" app** can be zoomed in much further than the satellite screenshot. A Min karta screenshot of Bollstad was used for detail. That screenshot is not committed to the public repo; only data derived from it is.
 - **OpenStreetMap** for roads, tracks, bridges, the ferry route and points of interest.
 - **Owner-supplied Google Maps screenshots**, for reference only.
