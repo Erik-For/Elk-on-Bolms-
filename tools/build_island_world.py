@@ -756,10 +756,14 @@ if _REAL.exists():
                   "roof": roof, "wall": wall, "h": h, "type": typ}
             m = _laser[_pi] if _laser and _pi < len(_laser) else None
             # the family's houses keep their look (rule 3), so only the other buildings take the laser heights
-            if m and 1.6 <= m[0] <= 12 and 0 <= m[1] - m[0] <= 8:
+            if m and 1.6 <= m[0] <= (9 if typ == "house" else 7) and m[1] >= m[0]:
+                across = q["d"] if m[2] == "w" else q["w"]
+                rise = m[1] - m[0]
                 nb["h"] = round(min(9.0, max(1.9, m[0] - 0.34)), 2)
-                nb["rh"] = round(max(0.25, m[1] - m[0]), 2)
-                nb["_ridge"] = q["w"] if m[2] == "w" else q["d"]   # the length of the side the ridge runs along
+                # a rise steeper than the roof can be is a tree over the roof: then keep the usual roof
+                if rise <= 0.9 * across:
+                    nb["rh"] = round(max(0.25, min(rise, 0.6 * across)), 2)
+                    nb["_ridge"] = q["w"] if m[2] == "w" else q["d"]   # the length of the side the ridge runs along
                 _n_laser += 1
             if _fam:
                 nb["_fam"] = True
