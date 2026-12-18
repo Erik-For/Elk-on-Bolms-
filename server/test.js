@@ -3,7 +3,7 @@
 process.env.PORT = '0';
 const assert = require('assert');
 const WebSocket = require('ws');
-const { server, cleanName, cleanChat, cleanRtcSig } = require('./index.js');
+const { server, cleanName, cleanChat, isValidVoiceFrame } = require('./index.js');
 
 assert.strictEqual(cleanName('  Gösta  '), 'Gösta');
 assert.strictEqual(cleanName('Thora'), 'Thora');
@@ -26,16 +26,37 @@ assert.strictEqual(cleanChat('x'.repeat(200)).length, 140);
 const emojiStr = 'a'.repeat(139) + '🦌x';
 assert.strictEqual(cleanChat(emojiStr), 'a'.repeat(139) + '🦌');
 
-// RTC signaling validation & ICE field whitelisting
-assert.strictEqual(cleanRtcSig({ type: 'offer', sdp: 'v=0' }).sdp, 'v=0');
-assert.strictEqual(cleanRtcSig({ type: 'offer', sdp: 'x'.repeat(9000) }), null);
-assert.strictEqual(cleanRtcSig({ type: 'ice', candidate: { candidate: 'cand:1', sdpMid: '0', sdpMLineIndex: 0, evil: 'dropme' } }).candidate.evil, undefined);
-assert.strictEqual(cleanRtcSig({ type: 'ice', candidate: { candidate: 123 } }), null);
-assert.strictEqual(cleanRtcSig({ type: 'ice', candidate: { candidate: 'x'.repeat(1100) } }), null);
+// Binary voice frame validation
+function makeVoiceFrame(seq, sampleCount) {
+  const b = Buffer.alloc(7 + Math.ceil(sampleCount / 2));
+  b[0] = 0x56;
+  b[1] = seq & 255;
+  b.writeInt16LE(1234, 2);
+  b[4] = 12;
+  b.writeUInt16LE(sampleCount, 5);
+  b[7] = 0xab;
+  return b;
+}
+assert.strictEqual(isValidVoiceFrame(makeVoiceFrame(1, 600)), true);
+assert.strictEqual(isValidVoiceFrame(Buffer.from([0x00, 1, 0, 0, 0, 2, 0, 0])), false);
+{ const bad = makeVoiceFrame(1, 10); bad[4] = 99; assert.strictEqual(isValidVoiceFrame(bad), false); }
+assert.strictEqual(isValidVoiceFrame(makeVoiceFrame(1, 10).subarray(0, 9)), false);
+assert.strictEqual(isValidVoiceFrame(Buffer.alloc(700, 0x56)), false);
 
 const wait = (ws, t) => new Promise((res, rej) => {
   const to = setTimeout(() => rej(new Error('timeout waiting for ' + t)), 3000);
-  ws.on('message', function h(d) { const m = JSON.parse(d); if (m.t === t) { clearTimeout(to); ws.off('message', h); res(m); } });
+  ws.on('message', function h(d, isBin) {
+    if (isBin) return;
+    const m = JSON.parse(d);
+    if (m.t === t) { clearTimeout(to); ws.off('message', h); res(m); }
+  });
+});
+const waitBin = ws => new Promise((res, rej) => {
+  const to = setTimeout(() => rej(new Error('timeout waiting for binary voice frame')), 3000);
+  ws.on('message', function h(d, isBin) {
+    if (!isBin) return;
+    clearTimeout(to); ws.off('message', h); res(Buffer.from(d));
+  });
 });
 
 server.on('listening', async () => {
@@ -88,47 +109,62 @@ server.on('listening', async () => {
     a.send(JSON.stringify({ t: 'chat', text: { toString: null } }));
     a.send(JSON.stringify({ t: 'voice', on: 'not-a-bool' }));
 
-    // RTC signaling must be ignored while voice is off for either peer
-    let leakedRtc = false;
-    const onLeak = d => { if (JSON.parse(d).t === 'rtc') leakedRtc = true; };
-    b.on('message', onLeak);
-    a.send(JSON.stringify({ t: 'rtc', to: welB.you, sig: { type: 'offer', sdp: 'v=0\r\nblocked' } }));
+    // Binary voice frames must not relay while voice is off
+    let leakedBin = false;
+    const onBinLeak = (d, isBin) => { if (isBin) leakedBin = true; };
+    b.on('message', onBinLeak);
+    b.send(JSON.stringify({ t: 's', x: 12, y: 2, z: -5, h: 0, sp: 0, ph: 0, f: 0 }));
+    await new Promise(r => setTimeout(r, 40));
+    a.send(makeVoiceFrame(1, 20), { binary: true });
     await new Promise(r => setTimeout(r, 80));
-    assert.strictEqual(leakedRtc, false, 'rtc must not relay while voice is off');
+    assert.strictEqual(leakedBin, false, 'voice frame must not relay while voice is off');
 
-    // Voice presence + WebRTC signaling relay (only when both have voice on)
+    // Voice presence opt-in for both players
     const vOnB = wait(b, 'voice');
     a.send(JSON.stringify({ t: 'voice', on: true }));
     assert.deepStrictEqual(await vOnB, { t: 'voice', n: welA.you, on: true });
 
     // Still blocked while target has voice off
-    a.send(JSON.stringify({ t: 'rtc', to: welB.you, sig: { type: 'offer', sdp: 'v=0\r\nblocked2' } }));
+    a.send(makeVoiceFrame(2, 20), { binary: true });
     await new Promise(r => setTimeout(r, 80));
-    assert.strictEqual(leakedRtc, false, 'rtc must not relay while target voice is off');
-    b.off('message', onLeak);
+    assert.strictEqual(leakedBin, false, 'voice frame must not relay while target voice is off');
 
     const vOnA = wait(a, 'voice');
     b.send(JSON.stringify({ t: 'voice', on: true }));
     assert.deepStrictEqual(await vOnA, { t: 'voice', n: welB.you, on: true });
 
-    const rtcB = wait(b, 'rtc');
-    a.send(JSON.stringify({ t: 'rtc', to: welB.you, sig: { type: 'offer', sdp: 'v=0\r\nfake-sdp' } }));
-    const sigMsg = await rtcB;
-    assert.strictEqual(sigMsg.from, welA.you);
-    assert.strictEqual(sigMsg.sig.type, 'offer');
-    assert.strictEqual(sigMsg.sig.sdp, 'v=0\r\nfake-sdp');
+    // Far away (> 95 m) must NOT relay!
+    b.send(JSON.stringify({ t: 's', x: 300, y: 2, z: -5, h: 0, sp: 0, ph: 0, f: 0 }));
+    await new Promise(r => setTimeout(r, 40));
+    a.send(makeVoiceFrame(3, 20), { binary: true });
+    await new Promise(r => setTimeout(r, 80));
+    assert.strictEqual(leakedBin, false, 'voice frame must not relay beyond 95m');
 
-    // ICE candidate whitelisting & burst protection (must not kick sender)
-    const iceB = wait(b, 'rtc');
-    a.send(JSON.stringify({ t: 'rtc', to: welB.you, sig: { type: 'ice', candidate: { candidate: 'candidate:1', sdpMid: '0', sdpMLineIndex: 0, extra: 'bad' } } }));
-    const iceMsg = await iceB;
-    assert.strictEqual(iceMsg.sig.type, 'ice');
-    assert.strictEqual(iceMsg.sig.candidate.candidate, 'candidate:1');
-    assert.strictEqual(iceMsg.sig.candidate.extra, undefined);
-    // Burst 45 ICE messages: excess are dropped, connection stays alive
-    for (let i = 0; i < 45; i++) {
-      a.send(JSON.stringify({ t: 'rtc', to: welB.you, sig: { type: 'ice', candidate: { candidate: 'c:' + i, sdpMid: '0', sdpMLineIndex: 0 } } }));
-    }
+    // Inside minigame (F_AWAY = 16) must NOT relay even when close!
+    b.send(JSON.stringify({ t: 's', x: 12, y: 2, z: -5, h: 0, sp: 0, ph: 0, f: 16 }));
+    await new Promise(r => setTimeout(r, 40));
+    a.send(makeVoiceFrame(4, 20), { binary: true });
+    await new Promise(r => setTimeout(r, 80));
+    assert.strictEqual(leakedBin, false, 'voice frame must not relay to away/minigame player');
+    b.off('message', onBinLeak);
+
+    // Close & not away -> relays with trusted senderId prepended!
+    b.send(JSON.stringify({ t: 's', x: 25, y: 2, z: -5, h: 0, sp: 0, ph: 0, f: 0 }));
+    await new Promise(r => setTimeout(r, 40));
+    const binP = waitBin(b);
+    const frame = makeVoiceFrame(7, 20);
+    a.send(frame, { binary: true });
+    const got = await binP;
+    assert.strictEqual(got[0], 0x56);
+    assert.strictEqual(got.readUInt32LE(1), welA.you);
+    assert.strictEqual(got[5], 7);
+    assert.strictEqual(got.readInt16LE(6), 1234);
+    assert.strictEqual(got[8], 12);
+    assert.strictEqual(got.readUInt16LE(9), 20);
+    assert.strictEqual(got[11], 0xab);
+
+    // Voice burst protection: 35 voice frames drop excess without kicking sender
+    for (let i = 0; i < 35; i++) a.send(makeVoiceFrame(i, 20), { binary: true });
     const stillAlive = wait(b, 's');
     a.send(JSON.stringify({ t: 's', x: 12, y: 2, z: -4, h: 1, sp: 2, ph: 8, f: 0 }));
     assert.strictEqual((await stillAlive).p[0][1], 12);

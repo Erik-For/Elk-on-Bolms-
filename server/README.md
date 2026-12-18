@@ -1,6 +1,6 @@
 # Multiplayer server
 
-A small WebSocket relay that lets players see each other's elks, with their names floating above them, exchange text chat messages, and negotiate experimental opt-in WebRTC proximity voice connections. Each browser still runs its own world: police, wolves, apples and smashed things stay local. The server passes elk positions (10 times a second), filtered chat messages, and WebRTC signaling (audio flows peer-to-peer between browsers, never through the server).
+A small WebSocket relay that lets players see each other's elks, with their names floating above them, exchange text chat messages, and use experimental opt-in proximity voice chat without exposing player IP addresses. Each browser still runs its own world: police, wolves, apples and smashed things stay local. The server passes elk positions (10 times a second), filtered chat messages, and binary IMA-ADPCM voice frames strictly to opted-in players within 95 m (audio is never stored).
 
 ## Run it locally
 

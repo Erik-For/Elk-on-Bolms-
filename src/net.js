@@ -1,5 +1,5 @@
 // Multiplayer: other players' elks on the same island, with their names floating above them,
-// plus live text chat and WebRTC signaling for experimental proximity voice chat.
+// plus live text chat and server-relayed binary frames for experimental proximity voice chat.
 //
 // Each browser runs its own world (police, wolves, apples, smashed things all stay local) and only shares
 // its own elk: position, heading, speed, stride phase and a few flags, 10 times a second, through the small
@@ -27,7 +27,7 @@ const NET = (() => {
   let myName = 'Älg';
   const others = new Map();      // n -> { name, buf, st, tag, ramT, inst, skinT, voice, speaking }
   const mutedPlayers = new Set(); // locally muted player ids (blocks both chat and voice)
-  const listeners = { event: [], chat: [], chat_err: [], status: [], join: [], leave: [], voice: [], rtc: [], mute: [] };
+  const listeners = { event: [], chat: [], chat_err: [], status: [], join: [], leave: [], voice: [], voice_data: [], mute: [] };
   const clock = () => performance.now() / 1000;
   function emit(k, ...args) {
     (listeners[k] || []).forEach(fn => {
@@ -61,15 +61,33 @@ const NET = (() => {
     return u;
   }
 
+  function handleBinaryVoice(buf) {
+    const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    if (bytes.length < 12 || bytes[0] !== 0x56) return;
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const from = dv.getUint32(1, true);
+    if (!from || from === me || mutedPlayers.has(from)) return;
+    emit('voice_data', from, bytes);
+  }
+
   function connect() {
     if (!url || ws) return;
     try { ws = new WebSocket(wsUrl()); } catch (e) { ws = null; retry(); return; }
+    ws.binaryType = 'arraybuffer';
     ws.onopen = () => {
       open = true;
       retryMs = 3000;
       ws.send(JSON.stringify({ t: 'hello', name: myName }));
     };
     ws.onmessage = ev => {
+      if (typeof ev.data !== 'string') {
+        if (ev.data instanceof ArrayBuffer || ArrayBuffer.isView(ev.data)) {
+          handleBinaryVoice(ev.data);
+        } else if (typeof Blob !== 'undefined' && ev.data instanceof Blob && ev.data.arrayBuffer) {
+          ev.data.arrayBuffer().then(handleBinaryVoice).catch(() => {});
+        }
+        return;
+      }
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.t === 's') {
         const t = clock();
@@ -109,8 +127,6 @@ const NET = (() => {
         o.voice = !!m.on;
         if (!o.voice) o.speaking = false;
         emit('voice', m.n, o.voice, o);
-      } else if (m.t === 'rtc') {
-        if (m.from && m.sig) emit('rtc', m.from, m.sig);
       }
     };
     ws.onclose = () => {
@@ -184,9 +200,11 @@ const NET = (() => {
   function setVoice(on) {
     if (open && ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'voice', on: !!on }));
   }
-  function sendRtc(to, sig) {
-    if (!open || !ws || ws.readyState !== 1) return;
-    ws.send(JSON.stringify({ t: 'rtc', to, sig }));
+  function sendVoiceFrame(bytes) {
+    if (!open || !ws || ws.readyState !== 1) return false;
+    if (typeof ws.bufferedAmount === 'number' && ws.bufferedAmount > 16384) return false;
+    ws.send(bytes);
+    return true;
   }
   function mutePlayer(id, on) {
     if (!id || id === me) return;
@@ -260,7 +278,7 @@ const NET = (() => {
     get count() { return open && me !== 0 ? others.size + 1 : 0; },
     others,
     F_SWIM, F_AIR, F_DRIVE, F_SEAT, F_AWAY,
-    start, peek, send, event, sendChat, setVoice, sendRtc, mutePlayer, isPlayerMuted, update, placeTags,
+    start, peek, send, event, sendChat, setVoice, sendVoiceFrame, mutePlayer, isPlayerMuted, update, placeTags,
     on(k, fn) { (listeners[k] = listeners[k] || []).push(fn); },
   };
 })();

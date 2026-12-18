@@ -2078,16 +2078,15 @@
         voicePrompting = true;
         try { document.exitPointerLock(); } catch (e) {}
       }
-      say('Startar röstchatt (beta) – andra röstspelare i närheten kan se din IP-adress.', 3600);
       VOICE.join().then(res => {
         voicePrompting = false;
         if (!res || !res.ok) {
           say((res && res.reason) || 'Kunde inte starta röstchatten.', 3200);
         } else {
           say(isTouch
-            ? 'Röstchatt (beta) på! Hörs inom 85 m. Hörlurar rekommenderas.'
-            : 'Röstchatt (beta) på! Hörs inom 85 m (tryck V för mikrofon av). Hörlurar rekommenderas.', 3400);
-          appendChatMsg(null, 'Du gick med i röstchatten (beta, hörs inom 85 m). Andra röstspelare i närheten kan se din IP-adress. Hörlurar rekommenderas mot eko.', 'sys');
+            ? 'Röstchatt (beta) på! Hörs inom 85 m via servern. Hörlurar rekommenderas.'
+            : 'Röstchatt (beta) på! Hörs inom 85 m via servern (tryck V för mikrofon av). Hörlurar rekommenderas.', 3400);
+          appendChatMsg(null, 'Du gick med i röstchatten (beta, hörs inom 85 m via servern). Hörlurar rekommenderas mot eko.', 'sys');
         }
       });
     } else {

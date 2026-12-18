@@ -12,7 +12,7 @@
 //     {t:'e', k}                                one-off event: 'bellow' or 'ram'
 //     {t:'chat', text}                          chat message to everyone online (<= 140 chars)
 //     {t:'voice', on}                           toggle experimental proximity voice opt-in
-//     {t:'rtc', to, sig}                        relay WebRTC signaling ({type:'offer'|'answer'|'ice'}) to one peer
+//     binary [0x56, seq, pred(i16LE), step(u8), count(u16LE), ...imaAdpcm]   voice audio frame
 //   server -> client
 //     {t:'welcome', you, players:[[n, name]], voice:[n,...]}   your number, players and voice-enabled peers
 //     {t:'join', n, name} / {t:'leave', n}
@@ -21,7 +21,7 @@
 //     {t:'chat', n, name, text}                 chat message from player n
 //     {t:'chat_err', code}                      chat rejected ('rate' or 'empty')
 //     {t:'voice', n, on}                        player n toggled experimental voice
-//     {t:'rtc', from, sig}                      WebRTC signaling message from player `from`
+//     binary [0x56, sender(u32LE), seq, pred(i16LE), step(u8), count(u16LE), ...imaAdpcm]  relayed within 95 m
 'use strict';
 
 const http = require('http');
@@ -33,12 +33,17 @@ const TICK_MS = 100;            // snapshot rate: 10 per second
 const STALE_MS = 10000;         // a player silent this long is dropped
 const PING_MS = 25000;          // keeps proxies from closing idle sockets
 const MAX_MSGS_PER_S = 30;      // gameplay state/events budget per player
-const MAX_RTC_PER_S = 40;       // separate bounded WebRTC signaling budget (excess dropped, not kicked)
-const MAX_RTC_PAIR_PER_S = 16;  // per-(sender, target) signaling cap per second
-const MAX_RAW_PER_S = 150;      // hard abuse cap across all message types
+const MAX_VOICE_PER_S = 26;     // binary voice audio frame budget (50 ms frames = 20/s normal)
+const MAX_RAW_PER_S = 100;      // hard abuse cap across all message types
 const CHAT_MIN_MS = 800;        // chat rate limit per player
 const VOICE_TOGGLE_MIN_MS = 1000; // cooldown on voice presence flips
 const MAX_CHAT_LEN = 140;
+const VOICE_MAGIC = 0x56;       // 'V' binary voice frame tag
+const VOICE_RANGE = 95;         // server-enforced proximity forwarding radius (m)
+const VOICE_RANGE_SQ = VOICE_RANGE * VOICE_RANGE;
+const MAX_VOICE_BYTES = 640;    // max binary voice packet bytes
+const MAX_VOICE_FANOUT = 16;    // max nearby recipients per voice frame
+const F_AWAY = 16;              // minigame/away flag bit in state[7]
 const ALLOWED = (process.env.ALLOWED_ORIGINS || 'https://ghosthugger.github.io')
   .split(',').map(s => s.trim()).filter(Boolean);
 
@@ -82,28 +87,13 @@ function cleanChat(raw) {
   return s;
 }
 
-function cleanRtcSig(sig) {
-  if (!sig || typeof sig !== 'object') return null;
-  if (sig.type === 'offer' || sig.type === 'answer') {
-    if (typeof sig.sdp !== 'string' || sig.sdp.length === 0 || sig.sdp.length > 8192) return null;
-    return { type: sig.type, sdp: sig.sdp };
-  }
-  if (sig.type === 'ice') {
-    const c = sig.candidate;
-    if (!c || typeof c !== 'object') return null;
-    if (typeof c.candidate !== 'string' || c.candidate.length > 1024) return null;
-    const sdpMid = c.sdpMid === undefined ? null : c.sdpMid;
-    if (sdpMid !== null && (typeof sdpMid !== 'string' || sdpMid.length > 64)) return null;
-    const sdpMLineIndex = c.sdpMLineIndex === undefined ? null : c.sdpMLineIndex;
-    if (sdpMLineIndex !== null && (!Number.isInteger(sdpMLineIndex) || sdpMLineIndex < 0 || sdpMLineIndex > 64)) return null;
-    const out = { candidate: c.candidate, sdpMid, sdpMLineIndex };
-    if (c.usernameFragment !== undefined && c.usernameFragment !== null) {
-      if (typeof c.usernameFragment !== 'string' || c.usernameFragment.length > 64) return null;
-      out.usernameFragment = c.usernameFragment;
-    }
-    return { type: 'ice', candidate: out };
-  }
-  return null;
+function isValidVoiceFrame(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 8 || buf.length > MAX_VOICE_BYTES) return false;
+  if (buf[0] !== VOICE_MAGIC) return false;
+  if (buf[4] > 88) return false; // IMA-ADPCM step index 0..88
+  const sampleCount = buf.readUInt16LE(5);
+  if (sampleCount < 1 || sampleCount > 1200) return false;
+  return buf.length === 7 + Math.ceil(sampleCount / 2);
 }
 
 const num = (v, lim) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= lim) ? Math.round(v * 100) / 100 : null;
@@ -117,8 +107,8 @@ const server = http.createServer((req, res) => {
   res.end(JSON.stringify({ ok: true, players: [...players.values()].filter(p => p.joined).length }));
 });
 
-// 16 KB payload limit allows WebRTC SDP offers/answers while staying DoS-safe.
-const wss = new WebSocketServer({ server, maxPayload: 16384, perMessageDeflate: false });
+// 2 KB payload limit covers chat + binary proximity voice frames while staying DoS-safe.
+const wss = new WebSocketServer({ server, maxPayload: 2048, perMessageDeflate: false });
 
 function send(ws, obj) { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 function broadcast(obj, except) {
@@ -140,40 +130,52 @@ wss.on('connection', (ws, req) => {
   const n = nextN++;
   const p = {
     ws, name: 'Älg', st: null, seen: Date.now(), joined: false, alive: true,
-    budget: MAX_MSGS_PER_S, rawBudget: MAX_RAW_PER_S, rtcBudget: MAX_RTC_PER_S,
-    rtcPair: new Map(), ev: 0, chatAt: 0, voiceAt: 0, voice: false,
+    budget: MAX_MSGS_PER_S, rawBudget: MAX_RAW_PER_S, voiceBudget: MAX_VOICE_PER_S,
+    ev: 0, chatAt: 0, voiceAt: 0, voice: false,
   };
   players.set(n, p);
 
   ws.on('pong', () => { p.alive = true; });
   ws.on('message', (data, isBinary) => {
-    if (isBinary) return drop(n);
     if (--p.rawBudget < 0) return drop(n);
+    // Binary frames carry proximity voice audio, relayed strictly to opted-in players within VOICE_RANGE.
+    if (isBinary) {
+      if (!p.joined || !p.voice) return;
+      if (p.voiceBudget < 1) return;
+      const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
+      if (!isValidVoiceFrame(buf)) return;
+      p.seen = Date.now();
+      if (!p.st || (p.st[7] & F_AWAY)) return;
+      p.voiceBudget--;
+      const sx = p.st[1], sy = p.st[2], sz = p.st[3];
+      const targets = [];
+      for (const [k, o] of players) {
+        if (k === n || !o.joined || !o.voice || o.ws.readyState !== 1) continue;
+        if (o.ws.bufferedAmount > 16384) continue;
+        if (!o.st || (o.st[7] & F_AWAY)) continue;
+        const dx = o.st[1] - sx, dy = o.st[2] - sy, dz = o.st[3] - sz;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 <= VOICE_RANGE_SQ) targets.push([d2, o.ws]);
+      }
+      if (!targets.length) return;
+      if (targets.length > MAX_VOICE_FANOUT) {
+        targets.sort((a, b) => a[0] - b[0]);
+        targets.length = MAX_VOICE_FANOUT;
+      }
+      const out = Buffer.allocUnsafe(buf.length + 4);
+      out[0] = VOICE_MAGIC;
+      out.writeUInt32LE(n >>> 0, 1);
+      buf.copy(out, 5, 1);
+      for (let i = 0; i < targets.length; i++) {
+        targets[i][1].send(out, { binary: true });
+      }
+      return;
+    }
+    if (--p.budget < 0) return drop(n);
     let m;
     try { m = JSON.parse(data.toString()); } catch (e) { return drop(n); }
     if (!m || typeof m !== 'object') return;
     p.seen = Date.now();
-    // WebRTC signaling uses its own bounded budget so ICE bursts never kick players.
-    if (m.t === 'rtc') {
-      if (!p.joined || !p.voice) return;
-      if (p.rtcBudget < 1) return;
-      const to = Number.isInteger(m.to) ? m.to : 0;
-      if (!to || to === n) return;
-      const target = players.get(to);
-      if (!target || !target.joined || !target.voice) return;
-      const sig = cleanRtcSig(m.sig);
-      if (!sig) return;
-      const now = Date.now();
-      let pair = p.rtcPair.get(to);
-      if (!pair || now - pair.t >= 1000) pair = { t: now, c: 0 };
-      if (pair.c >= MAX_RTC_PAIR_PER_S) return;
-      pair.c++;
-      p.rtcPair.set(to, pair);
-      p.rtcBudget--;
-      send(target.ws, { t: 'rtc', from: n, sig });
-      return;
-    }
-    if (--p.budget < 0) return drop(n);
     if (m.t === 'hello' && !p.joined) {
       p.name = cleanName(m.name);
       p.joined = true;
@@ -232,12 +234,7 @@ setInterval(() => {
   for (const [n, p] of players) {
     p.budget = Math.min(MAX_MSGS_PER_S, p.budget + MAX_MSGS_PER_S * TICK_MS / 1000);
     p.rawBudget = Math.min(MAX_RAW_PER_S, p.rawBudget + MAX_RAW_PER_S * TICK_MS / 1000);
-    p.rtcBudget = Math.min(MAX_RTC_PER_S, p.rtcBudget + MAX_RTC_PER_S * TICK_MS / 1000);
-    if (p.rtcPair.size) {
-      for (const [k, pair] of p.rtcPair) {
-        if (now - pair.t >= 1000) p.rtcPair.delete(k);
-      }
-    }
+    p.voiceBudget = Math.min(MAX_VOICE_PER_S, p.voiceBudget + MAX_VOICE_PER_S * TICK_MS / 1000);
     if (now - p.seen > STALE_MS) { drop(n); continue; }
     if (p.joined && p.st) all.push(p.st);
   }
@@ -258,4 +255,4 @@ setInterval(() => {
 }, PING_MS);
 
 server.listen(PORT, () => console.log(`elk relay listening on :${server.address().port}, origins ${ALLOWED.join(' ')}`));
-module.exports = { server, cleanName, cleanChat, cleanRtcSig };
+module.exports = { server, cleanName, cleanChat, isValidVoiceFrame };
