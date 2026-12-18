@@ -206,7 +206,7 @@ body.touch #mp-chat-send{height:42px}
   <div id="mp-pill" style="display:none;align-self:flex-start;margin-top:4px;padding:3px 10px;border-radius:10px;background:rgba(20,28,22,.6);color:#fff;font:700 13px system-ui"></div>
   <div class="mp-controls" id="mp-controls">
     <button class="mp-btn" id="mp-chat-btn" type="button" title="Öppna chatt (T eller Enter)">Chatt</button>
-    <button class="mp-btn" id="mp-voice-btn" type="button" title="Närhetsbaserad röstchatt i beta (V)">Röst (beta): Av</button>
+    <button class="mp-btn" id="mp-voice-btn" type="button" title="Närhetsbaserad röstchatt i beta (V) – andra röstspelare i närheten kan se din IP-adress">Röst (beta): Av</button>
     <button class="mp-btn" id="mp-voice-leave" type="button" title="Lämna röstchatten" aria-label="Lämna röstchatten">✕</button>
   </div>
   <div id="fika-pill">FIKA TURBO <span id="fika-t">14 s</span></div>
@@ -287,7 +287,7 @@ body.touch #mp-chat-send{height:42px}
   <div class="row-ctrl"><span>Muskänslighet</span><input id="sens" type="range" min="0.4" max="2.4" step="0.1" value="1.0"><span id="sens-v">1.0×</span></div>
   <div class="row-ctrl"><span>Vinternatt med ljusälg</span><button class="cta sec" id="xmas-btn" style="width:auto;padding:0 16px;margin:0">Julläge: AV</button></div>
   <div class="row-ctrl"><span>Ljudeffekter och sirener</span><button class="cta sec" id="mute-btn" style="width:auto;padding:0 16px;margin:0">Ljud: PÅ</button></div>
-  <div class="row-ctrl" id="mp-voice-pause-row" style="display:none"><span>Röstchatt i närheten (beta)</span><button class="cta sec" id="mp-voice-pause-btn" type="button" style="width:auto;padding:0 16px;margin:0">Gå med i röstchatt</button></div>
+  <div class="row-ctrl" id="mp-voice-pause-row" style="display:none"><span>Röstchatt i närheten (beta)<br><small style="font-weight:400;color:#555">Andra röstspelare i närheten kan se din IP-adress.</small></span><button class="cta sec" id="mp-voice-pause-btn" type="button" style="width:auto;padding:0 16px;margin:0">Gå med i röstchatt</button></div>
   <button class="cta" id="resume">Fortsätt och lås muspekaren</button>
   <button class="cta sec" id="stop-pause" style="display:none;background:#2f4d2a;box-shadow:0 4px 0 #1a2c17">Avsluta och spara poängen</button>
   <button class="cta sec" id="restart-p">Börja om</button>
@@ -16999,6 +16999,7 @@ const VOICE = (() => {
         voicePrompting = true;
         try { document.exitPointerLock(); } catch (e) {}
       }
+      say('Startar röstchatt (beta) – andra röstspelare i närheten kan se din IP-adress.', 3600);
       VOICE.join().then(res => {
         voicePrompting = false;
         if (!res || !res.ok) {
@@ -17007,7 +17008,7 @@ const VOICE = (() => {
           say(isTouch
             ? 'Röstchatt (beta) på! Hörs inom 85 m. Hörlurar rekommenderas.'
             : 'Röstchatt (beta) på! Hörs inom 85 m (tryck V för mikrofon av). Hörlurar rekommenderas.', 3400);
-          appendChatMsg(null, 'Du gick med i röstchatten (beta, hörs inom 85 m, direkt P2P). Hörlurar rekommenderas mot eko.', 'sys');
+          appendChatMsg(null, 'Du gick med i röstchatten (beta, hörs inom 85 m). Andra röstspelare i närheten kan se din IP-adress. Hörlurar rekommenderas mot eko.', 'sys');
         }
       });
     } else {
@@ -17060,12 +17061,15 @@ const VOICE = (() => {
     mpChatIn.addEventListener('keyup', e => e.stopPropagation());
     mpChatIn.addEventListener('pointerdown', e => e.stopPropagation());
     mpChatIn.addEventListener('mousedown', e => e.stopPropagation());
-    mpChatIn.addEventListener('blur', () => {
-      setTimeout(() => {
-        if (chatOpen && mpChat && !mpChat.contains(document.activeElement)) closeChat(false);
-      }, 0);
-    });
   }
+  // Close chat when tapping/clicking anywhere outside the chat box (safe on iOS Safari where tapping Skicka/Tysta blurs the input without focusing the button).
+  document.addEventListener('pointerdown', e => {
+    if (!chatOpen) return;
+    const t = e.target;
+    if (mpChat && mpChat.contains(t)) return;
+    if (mpChatBtn && mpChatBtn.contains(t)) return;
+    closeChat(false);
+  }, true);
   if (mpChat) {
     mpChat.addEventListener('pointerdown', e => { if (chatOpen) e.stopPropagation(); });
     mpChat.addEventListener('mousedown', e => { if (chatOpen) e.stopPropagation(); });

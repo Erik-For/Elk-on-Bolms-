@@ -50,13 +50,22 @@ function originOk(origin) {
 }
 
 // Names and chat messages are visible to everyone, so they must stay kind (constitution rule 8).
-const BLOCKED = ['fitta', 'kuk', 'hora', 'jävl', 'javl', 'neger', 'bög', 'mongo', 'idiot', 'hitler', 'nazi', 'cp',
-  'fuck', 'shit', 'cunt', 'bitch', 'whore', 'nigg', 'fag', 'retard', 'slut', 'rape', 'våldt', 'sieg'];
+const BLOCKED = ['fitt', 'kuk', 'hora', 'horung', 'jävl', 'javl', 'neger', 'bög', 'mongo', 'idiot', 'dumhuvud',
+  'skitstöv', 'pucko', 'arsel', 'hitler', 'nazi', 'cp', 'fuck', 'shit', 'cunt', 'bitch', 'whore', 'nigg', 'fag',
+  'retard', 'slut', 'rape', 'våldt', 'sieg'];
+const BLOCKED_SQUEEZED = BLOCKED.map(b => b.replace(/(.)\1+/gu, '$1'));
+function isBlockedWord(w) {
+  const low = w.toLowerCase();
+  if (BLOCKED.some(b => low.startsWith(b))) return true;
+  const sq = low.replace(/(.)\1+/gu, '$1');
+  return BLOCKED_SQUEEZED.some(b => b.length >= 3 && sq.startsWith(b));
+}
 function cleanName(raw) {
   if (typeof raw !== 'string') return 'Älg';
   let s = [...raw.normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 16).join('').trim();
+  const compact = s.replace(/[.\-_*]+/g, '');
   const words = s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  if (!s || words.some(w => BLOCKED.some(b => w.startsWith(b)))) s = 'Älg';
+  if (!s || words.some(isBlockedWord) || (compact && isBlockedWord(compact))) s = 'Älg';
   return s;
 }
 
@@ -64,10 +73,12 @@ function cleanChat(raw) {
   if (typeof raw !== 'string') return '';
   let s = [...raw.normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, MAX_CHAT_LEN).join('').trim();
   if (!s) return '';
-  s = s.replace(/[\p{L}\p{N}]+/gu, w => {
-    const low = w.toLowerCase();
-    return BLOCKED.some(b => low.startsWith(b)) ? '***' : w;
+  // Catch simple symbol-separated evasions like f.u.c.k or f-u-c-k
+  s = s.replace(/(^|[^\p{L}\p{N}])([\p{L}](?:[.\-_*]+[\p{L}]){2,})(?=$|[^\p{L}\p{N}])/gu, (m, pre, tok) => {
+    const joined = tok.replace(/[.\-_*]+/g, '');
+    return isBlockedWord(joined) ? pre + '***' : m;
   });
+  s = s.replace(/[\p{L}\p{N}]+/gu, w => (isBlockedWord(w) ? '***' : w));
   return s;
 }
 

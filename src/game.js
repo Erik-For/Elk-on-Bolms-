@@ -2078,6 +2078,7 @@
         voicePrompting = true;
         try { document.exitPointerLock(); } catch (e) {}
       }
+      say('Startar röstchatt (beta) – andra röstspelare i närheten kan se din IP-adress.', 3600);
       VOICE.join().then(res => {
         voicePrompting = false;
         if (!res || !res.ok) {
@@ -2086,7 +2087,7 @@
           say(isTouch
             ? 'Röstchatt (beta) på! Hörs inom 85 m. Hörlurar rekommenderas.'
             : 'Röstchatt (beta) på! Hörs inom 85 m (tryck V för mikrofon av). Hörlurar rekommenderas.', 3400);
-          appendChatMsg(null, 'Du gick med i röstchatten (beta, hörs inom 85 m, direkt P2P). Hörlurar rekommenderas mot eko.', 'sys');
+          appendChatMsg(null, 'Du gick med i röstchatten (beta, hörs inom 85 m). Andra röstspelare i närheten kan se din IP-adress. Hörlurar rekommenderas mot eko.', 'sys');
         }
       });
     } else {
@@ -2139,12 +2140,15 @@
     mpChatIn.addEventListener('keyup', e => e.stopPropagation());
     mpChatIn.addEventListener('pointerdown', e => e.stopPropagation());
     mpChatIn.addEventListener('mousedown', e => e.stopPropagation());
-    mpChatIn.addEventListener('blur', () => {
-      setTimeout(() => {
-        if (chatOpen && mpChat && !mpChat.contains(document.activeElement)) closeChat(false);
-      }, 0);
-    });
   }
+  // Close chat when tapping/clicking anywhere outside the chat box (safe on iOS Safari where tapping Skicka/Tysta blurs the input without focusing the button).
+  document.addEventListener('pointerdown', e => {
+    if (!chatOpen) return;
+    const t = e.target;
+    if (mpChat && mpChat.contains(t)) return;
+    if (mpChatBtn && mpChatBtn.contains(t)) return;
+    closeChat(false);
+  }, true);
   if (mpChat) {
     mpChat.addEventListener('pointerdown', e => { if (chatOpen) e.stopPropagation(); });
     mpChat.addEventListener('mousedown', e => { if (chatOpen) e.stopPropagation(); });

@@ -15,6 +15,9 @@ assert.strictEqual(cleanName('x'.repeat(40)).length, 16);
 
 assert.strictEqual(cleanChat('  Hej på Bolmsö!  '), 'Hej på Bolmsö!');
 assert.strictEqual(cleanChat('Hej idiot där'), 'Hej *** där');
+assert.strictEqual(cleanChat('Hej fuuuuck och f.u.c.k och skitstövel'), 'Hej *** och *** och ***');
+assert.strictEqual(cleanChat('Fika på Bolmsö med traktor'), 'Fika på Bolmsö med traktor');
+assert.strictEqual(cleanName('f.u.c.k'), 'Älg');
 assert.strictEqual(cleanChat('   '), '');
 assert.strictEqual(cleanChat({ toString: null }), '');
 assert.strictEqual(cleanChat('a\u0000b\u202ec'), 'abc');
