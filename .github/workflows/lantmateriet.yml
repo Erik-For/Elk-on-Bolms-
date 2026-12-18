@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "probe = only check which products this login can download; island = probe + download"
+        description: "probe = only check which products this login can download; island = probe + download; roofs = probe + building heights from the laser data"
         default: island
         type: choice
-        options: [island, probe]
+        options: [island, probe, roofs]
   push:
     branches: [main]
     paths:
@@ -28,18 +28,25 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Python packages
-        run: pip install requests numpy rasterio pyproj shapely pyogrio pillow geopandas pandas
+        run: pip install requests numpy rasterio pyproj shapely pyogrio pillow geopandas pandas "laspy[lazrs]"
       - name: Probe access (which Lantmäteriet products this login can download)
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'roofs' }}
         env:
           LM_USER: ${{ secrets.LM_USER }}
           LM_PASS: ${{ secrets.LM_PASS }}
         run: python tools/fetch_lantmateriet.py probe
       - name: Whole island (elevation, land cover, names, OpenStreetMap)
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'probe' }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode == 'island' }}
         env:
           LM_USER: ${{ secrets.LM_USER }}
           LM_PASS: ${{ secrets.LM_PASS }}
         run: python tools/fetch_lantmateriet.py island
+      - name: Building heights and roof shapes (laser data)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'roofs' }}
+        env:
+          LM_USER: ${{ secrets.LM_USER }}
+          LM_PASS: ${{ secrets.LM_PASS }}
+        run: python tools/lm_roofs.py
       - name: Commit results
         run: |
           git config user.name "github-actions[bot]"
