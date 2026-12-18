@@ -118,6 +118,11 @@ jobs:
               print(f"Refusing to deploy non-sha tag: {SOURCE_IMAGE!r}", file=sys.stderr)
               sys.exit(1)
 
+          class ApiError(RuntimeError):
+              def __init__(self, status, message):
+                  super().__init__(message)
+                  self.status = status
+
           def api(method, path, payload=None):
               url = f"{API_URL}{path}"
               headers = {"Authorization": f"Bearer {API_KEY}"}
@@ -132,7 +137,7 @@ jobs:
                       return resp.status, (json.loads(raw) if raw else {})
               except urllib.error.HTTPError as err:
                   body = err.read().decode("utf-8", errors="replace")[:500]
-                  raise RuntimeError(f"HTTP {err.code} on {method} {path}: {body}") from None
+                  raise ApiError(err.code, f"HTTP {err.code} on {method} {path}: {body}") from None
 
           def poll_with_retries(path, check_fn, label, max_attempts=100, interval=3):
               transient_errors = 0
@@ -141,15 +146,14 @@ jobs:
                   try:
                       _, data = api("GET", path)
                       transient_errors = 0
-                  except (urllib.error.URLError, RuntimeError) as err:
-                      msg = str(err)
+                  except (urllib.error.URLError, ApiError) as err:
                       # Fail fast on 4xx client/auth errors; retry transient 5xx or network blips.
-                      if "HTTP 4" in msg:
+                      if isinstance(err, ApiError) and 400 <= err.status < 500:
                           raise
                       transient_errors += 1
                       if transient_errors >= 5:
                           raise
-                      print(f"Transient error polling {label} ({transient_errors}/5): {msg}")
+                      print(f"Transient error polling {label} ({transient_errors}/5): {err}")
                       time.sleep(interval)
                       continue
 
@@ -217,7 +221,7 @@ jobs:
                   print(f"Deploy check #{attempt}: status={st} version={cur_ver}")
               if st == "failed":
                   raise RuntimeError(f"Deploy failed: {data.get('error') or data}")
-              if st == "running" and (cur_ver != version or cur_img == target_image or attempt >= 5):
+              if st == "running" and (cur_ver != version or cur_img == target_image):
                   return True, data
               return False, None
 
