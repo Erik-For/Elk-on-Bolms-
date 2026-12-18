@@ -1,7 +1,7 @@
 name: Multiplayer server image
 
 # Builds server/ into a Docker image and publishes it to
-# ghcr.io/<owner>/elk-server. On main (and manual workflow_dispatch) in the
+# ghcr.io/<owner>/elk-server. On main (push or manual workflow_dispatch) in the
 # upstream repo, imports the sha-xxxxxxx image into images.forsum.se and
 # deploys elk-server on Forsum Cloud when FORSUM_AGENT_KEY is configured.
 # Every push that touches server/ gets an image tagged with its commit (sha-xxxxxxx),
@@ -83,14 +83,9 @@ jobs:
       cancel-in-progress: false
     if: >-
       github.repository == 'ghosthugger/Elk-on-Bolms-' &&
-      (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+      github.ref == 'refs/heads/main'
     steps:
-      - name: Skip deploy when FORSUM_AGENT_KEY is unset
-        if: ${{ secrets.FORSUM_AGENT_KEY == '' }}
-        run: echo "FORSUM_AGENT_KEY secret is not configured; skipping Forsum Cloud import and deploy."
-
       - name: Import image into images.forsum.se and deploy elk-server
-        if: ${{ secrets.FORSUM_AGENT_KEY != '' }}
         shell: python3 {0}
         env:
           FORSUM_AGENT_KEY: ${{ secrets.FORSUM_AGENT_KEY }}
@@ -109,7 +104,7 @@ jobs:
           import urllib.request
 
           API_URL = os.environ["FORSUM_API_URL"].rstrip("/")
-          API_KEY = os.environ["FORSUM_AGENT_KEY"].strip()
+          API_KEY = os.environ.get("FORSUM_AGENT_KEY", "").strip()
           PROJECT_ID = os.environ["FORSUM_PROJECT_ID"]
           RESOURCE_ID = os.environ["FORSUM_RESOURCE_ID"]
           IMAGE_NAME = os.environ["FORSUM_IMAGE_NAME"]
@@ -117,7 +112,7 @@ jobs:
           IMAGE_TAG = os.environ["IMAGE_TAG"].strip()
 
           if not API_KEY:
-              print("FORSUM_AGENT_KEY is empty; skipping deploy.")
+              print("FORSUM_AGENT_KEY secret is not configured; skipping Forsum Cloud import and deploy.")
               sys.exit(0)
           if not IMAGE_TAG.startswith("sha-") or IMAGE_TAG == "latest" or SOURCE_IMAGE.endswith(":latest"):
               print(f"Refusing to deploy non-sha tag: {SOURCE_IMAGE!r}", file=sys.stderr)
