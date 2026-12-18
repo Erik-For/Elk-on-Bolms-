@@ -1,8 +1,5 @@
 - osm: https://overpass-api.de/api/interpreter attempt 1 failed: 502 Server Error: Bad Gateway for url: https://overpass-api.de/api/interpreter
-- osm: https://overpass-api.de/api/interpreter attempt 2 failed: 502 Server Error: Bad Gateway for url: https://overpass-api.de/api/interpreter
-- osm: https://overpass-api.de/api/interpreter attempt 3 failed: 502 Server Error: Bad Gateway for url: https://overpass-api.de/api/interpreter
-- osm: https://maps.mail.ru/osm/tools/overpass/api/interpreter attempt 1 failed: 504 Server Error: Gateway Time-out for url: https://maps.mail.ru/osm/tools/overpass/api/interpreter
-- osm: 2982 elements via https://maps.mail.ru/osm/tools/overpass/api/interpreter
+- osm: 2982 elements via https://overpass-api.de/api/interpreter
 
 # Whole island
 - downloaded marktacke_1315.zip: 21.9 MB
@@ -11,19 +8,19 @@
 - downloaded marktacke_0683.zip: 25.7 MB
 - land cover: 6022 polygons
 - island: 42.4 km², bounds [419772, 6305603, 427040, 6321287]
-- downloaded ortnamn_se.zip: 58.5 MB
-- place `Bolmsö`: E 422295 N 6309168 (TERRTX); E 422146 N 6314323 (TERRTX); E 422424 N 6318544 (TRAKTTX); E 423857 N 6318723 (KYRKATX)
-- place `Tannåker`: E 426581 N 6313851 (KYRKATX); E 425130 N 6311969 (BEBTX); E 426124 N 6312732 (TRAKTTX); E 425220 N 6313862 (BEBTX)
+- downloaded ortnamn_se.zip: 58.6 MB
+- place `Bolmsö`: E 422613 N 6318446 (KYRKATX); E 424903 N 6318964 (TERRTX); E 422295 N 6309168 (TERRTX); E 422759 N 6314396 (TERRTX)
+- place `Bolmsö kyrka`: E 422466 N 6319041 (KYRKATX)
+- place `Bolmsö kyrkby`: E 422468 N 6319164 (BEBTX)
+- place `Håringe`: E 425792 N 6319106 (TRAKTTX); E 425603 N 6319667 (BEBTX)
 - place `Nyabro`: E 430498 N 6324009 (TERRTX)
 - place `Odensjö kyrka`: E 415594 N 6302757 (KYRKATX)
-- place `Bakarebo`: E 419402 N 6306897 (BEBTX); E 420498 N 6307316 (BEBTX); E 420297 N 6307429 (TRAKTTX)
-- place `Bollstad`: E 422498 N 6312351 (TRAKTTX); E 423599 N 6312309 (BEBTX)
+- place `Bakarebo`: E 419402 N 6306897 (BEBTX); E 420297 N 6307429 (TRAKTTX); E 419426 N 6306913 (BEBTX)
+- place `Bollstad`: E 422498 N 6312351 (TRAKTTX); E 424691 N 6312335 (BEBTX)
+- place `Tannåker`: E 425130 N 6311969 (BEBTX); E 426124 N 6312732 (TRAKTTX); E 425761 N 6313807 (KYRKATX); E 425220 N 6313862 (BEBTX)
 - place `Hjärtstorp`: E 422219 N 6312721 (BEBTX)
+- place `Sunnaryd`: E 421085 N 6319336 (BEBTX); E 420806 N 6320219 (TRAKTTX); E 422131 N 6322108 (BEBTX)
 - place `Björkebro`: E 416275 N 6320282 (KULTURTX)
-- place `Håringe`: E 425792 N 6319106 (TRAKTTX); E 425603 N 6319667 (BEBTX)
-- place `Bolmsö kyrka`: E 422466 N 6319041 (KYRKATX)
-- place `Bolmsö kyrkby`: E 422600 N 6319093 (BEBTX)
-- place `Sunnaryd`: E 419746 N 6319801 (BEBTX); E 420806 N 6320219 (TRAKTTX); E 422131 N 6322108 (BEBTX)
 - game area (EPSG:3006): 418500,6304400 - 428300,6322800 = 9.8 x 18.4 km
 - elevation tiles: 6
 - elevation: 2450x4600 at 4.0 m, 100.0% covered, 141.5-199.9 m

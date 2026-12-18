@@ -30,11 +30,11 @@ Area (WGS84 lon/lat): [13.685, 56.935, 13.75, 56.975]
 - `statistiskthandelsomradescb` Statistiskt handelsområde: 0 items in area · no items here
 - `kommun-lan-rike` Kommun, län och rike: 9 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `aktuell`
 - `statistisktfritidshusomradescb` Statistiskt fritidshusområde: 0 items in area · no items here
-- `belagenhetsadresser` Belägenhetsadresser: 2 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `0781`
 - `fastighetsindelning` Fastighetsindelning: 4 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `1315`
+- `belagenhetsadresser` Belägenhetsadresser: 2 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `0781`
 
 ## stac-bild
-- 750 collections
+- 752 collections
 - `orto-h-2010` Ortofoto H (2010): 0 items in area · no items here
 - `orto-grano-2024` Ortofoto Granö (2024): 0 items in area · no items here
 - `orto-arvidsjaur-2024` Ortofoto Arvidsjaur (2024): 0 items in area · no items here
@@ -778,6 +778,8 @@ Area (WGS84 lon/lat): [13.685, 56.935, 13.75, 56.975]
 - `orto-strangnas-2007` Ortofoto Strängnäs (2007): 0 items in area · no items here
 - `orto-n4-2026` Ortofoto N4 (2026): 0 items in area · no items here
 - `orto-stenungsund-2007` Ortofoto Stenungsund (2007): 0 items in area · no items here
+- `orto-vansbro-2026` Ortofoto vansbro (2026): 0 items in area · no items here
+- `orto-torsby-2026` Ortofoto torsby (2026): 0 items in area · no items here
 - `orto-fagersta-2007` Ortofoto Fagersta (2007): 0 items in area · no items here
 - `orto-almhult-2007` Ortofoto Älmhult (2007): 0 items in area · no items here
 - `orto-historiska-1940-1959` Ortofoto historiska RT90 (1940-1959): 0 items in area · no items here
@@ -809,8 +811,8 @@ Area (WGS84 lon/lat): [13.685, 56.935, 13.75, 56.975]
 - OK  stac-vektor/ortnamn (Ortnamn)
 - NO  stac-vektor/byggnader (Byggnader) HTTP 403
 - NO  stac-vektor/kommun-lan-rike (Kommun, län och rike) HTTP 403
-- NO  stac-vektor/belagenhetsadresser (Belägenhetsadresser) HTTP 403
 - NO  stac-vektor/fastighetsindelning (Fastighetsindelning) HTTP 403
+- NO  stac-vektor/belagenhetsadresser (Belägenhetsadresser) HTTP 403
 - NO  stac-bild/orto-e2-2019 (Ortofoto E2 (2019)) HTTP 403
 - NO  stac-bild/orto-e2-2023 (Ortofoto E2 (2023)) HTTP 403
 - NO  stac-bild/orto-e2-2021 (Ortofoto E2 (2021)) HTTP 403
